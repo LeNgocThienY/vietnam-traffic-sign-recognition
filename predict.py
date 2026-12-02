@@ -1,0 +1,112 @@
+"""Detect and classify Vietnamese traffic signs from the command line.
+
+Examples:
+    python predict.py --image path/to/street.jpg
+    python predict.py --image path/to/folder --output results/ --lang en
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import cv2
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.classifier import load_model  # noqa: E402
+from src.pipeline import (  # noqa: E402
+    draw_detections,
+    load_pipeline_config,
+    run_pipeline_on_image,
+)
+
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
+MODEL_URL = "https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases"
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Vietnamese traffic sign detection and recognition (HOG + two-stage SVM)."
+    )
+    parser.add_argument("--image", required=True, type=Path,
+                        help="An image file or a folder of images.")
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "outputs" / "predictions",
+                        help="Folder for annotated images and detections.json.")
+    parser.add_argument("--lang", choices=["vi", "en"], default="vi",
+                        help="Language of the sign names drawn on the image.")
+    return parser.parse_args()
+
+
+def collect_images(path):
+    if path.is_dir():
+        return sorted(p for p in path.iterdir() if p.suffix.lower() in IMAGE_EXTENSIONS)
+    if path.is_file():
+        return [path]
+    raise FileNotFoundError(f"Image or folder not found: {path}")
+
+
+def load_class_names(lang):
+    filename = "classes_vie.txt" if lang == "vi" else "classes_en.txt"
+    with open(PROJECT_ROOT / "data" / "raw" / filename, encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
+
+
+def load_models(params):
+    paths = [Path(params["task6"]["model_bin_path"]), Path(params["task6"]["model_multi_path"])]
+    missing = [p for p in paths if not p.exists()]
+    if missing:
+        names = ", ".join(p.name for p in missing)
+        sys.exit(f"Missing model file(s): {names}\n"
+                 f"Download them from {MODEL_URL} and place them in outputs/models/.")
+    model_bin, scaler_bin = load_model(paths[0])
+    model_multi, scaler_multi = load_model(paths[1])
+    return model_bin, scaler_bin, model_multi, scaler_multi
+
+
+def main():
+    args = parse_args()
+    images = collect_images(args.image)
+    if not images:
+        sys.exit(f"No images found in {args.image}")
+
+    params, _, _ = load_pipeline_config(PROJECT_ROOT)
+    model_bin, scaler_bin, model_multi, scaler_multi = load_models(params)
+    class_names = load_class_names(args.lang)
+    args.output.mkdir(parents=True, exist_ok=True)
+
+    report = {}
+    for image_path in images:
+        start = time.time()
+        enhanced, _, detections = run_pipeline_on_image(
+            image_path, project_root=PROJECT_ROOT,
+            model_bin=model_bin, scaler_bin=scaler_bin,
+            model_multi=model_multi, scaler_multi=scaler_multi,
+        )
+        elapsed = time.time() - start
+
+        annotated = draw_detections(enhanced, detections, class_names=class_names)
+        out_path = args.output / f"{image_path.stem}_pred.jpg"
+        cv2.imwrite(str(out_path), annotated)
+
+        report[image_path.name] = [
+            {
+                "class_id": d["predicted_class"],
+                "class_name": class_names[d["predicted_class"]],
+                "confidence": round(d["confidence"], 3),
+                "bbox_xywh": [int(v) for v in d["bounding_box"]],
+            }
+            for d in detections
+        ]
+        print(f"{image_path.name}: {len(detections)} sign(s) in {elapsed:.2f}s -> {out_path}")
+        for d in report[image_path.name]:
+            print(f"    {d['class_name']:<45} conf={d['confidence']:.2f}  bbox={d['bbox_xywh']}")
+
+    with open(args.output / "detections.json", "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    print(f"\nSaved detections to {args.output / 'detections.json'}")
+
+
+if __name__ == "__main__":
+    main()

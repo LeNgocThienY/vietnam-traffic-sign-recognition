@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Dữ liệu: chỉ commit tập mẫu trong data/raw (5 ảnh + nhãn + danh sách lớp/split)
+data/raw/images/*
+!data/raw/images/0589.jpg
+!data/raw/images/0667.jpg
+!data/raw/images/0902.jpg
+!data/raw/images/1271.jpg
+!data/raw/images/2857.jpg
+data/raw/labels/*
+!data/raw/labels/0589.txt
+!data/raw/labels/0667.txt
+!data/raw/labels/0902.txt
+!data/raw/labels/1271.txt
+!data/raw/labels/2857.txt
+
+# Output trung gian (tự sinh lại khi chạy notebook 01 -> 06)
+data/processed/
+
+# Model đã train (81 MB + 52 MB, tải từ Drive hoặc GitHub Release)
+outputs/models/*.joblib
+outputs/figures/
+
+# Ảnh demo cá nhân cho run_pipeline.ipynb
+test/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
