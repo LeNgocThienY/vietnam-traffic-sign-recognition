@@ -1,61 +1,78 @@
 <div align="center">
 
-# 🚦 Nhận diện biển báo giao thông Việt Nam
+# Nhận diện biển báo giao thông Việt Nam
 
-Phát hiện và phân loại 52 loại biển báo giao thông Việt Nam bằng Computer Vision cổ điển (không dùng deep learning)
+Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam bằng Computer Vision cổ điển và bộ phân loại HOG + SVM hai tầng.
 
-**[English](README.md) · Tiếng Việt**
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-SVM-F7931E?logo=scikitlearn&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-green)
+[English](README.md) · **Tiếng Việt**
 
-<img src="docs/images/demo_1.png" alt="Kết quả nhận diện" width="100%">
+<img src="docs/images/demo_1.png" alt="Kết quả nhận diện biển báo" width="100%">
 
 </div>
 
-## Giới thiệu
+## Mục lục
 
-Với một ảnh đường phố đầu vào, hệ thống xác định vị trí các biển báo, vẽ khung bao và gọi tên biển bằng tiếng Việt. Toàn bộ pipeline được xây dựng bằng xử lý ảnh và học máy cổ điển: phát hiện theo màu sắc, vùng và biên, kiểm tra hình dạng, đặc trưng HOG và SVM 2 tầng.
+- [Điểm nổi bật](#điểm-nổi-bật)
+- [Phương pháp](#phương-pháp)
+- [Kết quả](#kết-quả)
+- [Cài đặt](#cài-đặt)
+- [Sử dụng](#sử-dụng)
+- [Dữ liệu](#dữ-liệu)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Tài liệu tham khảo](#tài-liệu-tham-khảo)
+- [Giấy phép](#giấy-phép)
 
-- **Dữ liệu:** VNST (Kaggle), 3.216 ảnh, 52 lớp biển báo
-- **Công nghệ:** Python, OpenCV, scikit-image, scikit-learn
+## Điểm nổi bật
 
-## Pipeline
+- **Không dùng deep learning:** mọi bước đều dựa trên xử lý ảnh và học máy cổ điển, dễ giải thích.
+- **52 lớp biển báo**, có tên tiếng Việt và tiếng Anh.
+- **Độ chính xác end-to-end 95,2%** trên tập ảnh kiểm định.
+- **Chạy nhận diện bằng một dòng lệnh** cho một ảnh hoặc cả thư mục qua `predict.py`.
+- **Quản lý tham số tập trung** trong một file `config.yaml`.
+
+## Phương pháp
 
 ```mermaid
 flowchart LR
-    A[Ảnh] --> B[Tiền xử lý<br/>Median + CLAHE]
-    B --> C[Vùng ứng viên<br/>HSV · MSER · Canny + NMS]
-    B --> D[Kiểm tra hình dạng<br/>Hough · đa giác]
-    C & D --> E[ROI 64×64]
+    A[Ảnh] --> B[Tiền xử lý]
+    B --> C[Phát hiện vùng ứng viên]
+    B --> D[Kiểm tra hình dạng]
+    C & D --> E[Trích xuất ROI]
     E --> F[Đặc trưng HOG]
-    F --> G[SVM 1<br/>biển báo / nền]
-    G --> H[SVM 2<br/>52 lớp]
+    F --> G[SVM 1: biển báo / nền]
+    G --> H[SVM 2: 52 lớp]
 ```
 
-1. **Tiền xử lý:** lọc median và CLAHE thích ứng theo độ tương phản.
-2. **Phát hiện vùng ứng viên:** ngưỡng màu HSV, MSER và Canny + convex hull, hợp nhất bằng NMS.
-3. **Kiểm tra hình dạng:** Hough circle cho biển tròn, xấp xỉ đa giác cho biển tam giác và chữ nhật.
-4. **Trích xuất ROI:** gộp ứng viên, lọc theo kích thước và tỷ lệ khung, resize về 64×64.
-5. **Đặc trưng:** HOG (9 hướng, cell 8×8, block 2×2).
-6. **Phân loại:** SVM nhị phân loại bỏ vùng nền, sau đó SVM đa lớp xác định loại biển.
+| Bước | Kỹ thuật |
+|---|---|
+| Tiền xử lý | Lọc median, CLAHE thích ứng theo độ tương phản trên kênh L |
+| Phát hiện vùng ứng viên | Ngưỡng màu HSV, MSER, Canny + convex hull, hợp nhất bằng NMS |
+| Kiểm tra hình dạng | Hough circle, xấp xỉ đa giác (tam giác, chữ nhật) |
+| Trích xuất ROI | Lọc theo kích thước và tỷ lệ khung, resize về 64×64 |
+| Đặc trưng | HOG: 9 hướng, cell 8×8 px, block 2×2 (1.764 chiều) |
+| Phân loại | SVM RBF nhị phân (biển báo / nền) → SVM RBF đa lớp (52 lớp) |
 
 ## Kết quả
 
-Tập validation: 517 ảnh, chia theo ảnh gốc.
+Đánh giá trên 517 ảnh kiểm định, chia theo ảnh gốc để tránh rò rỉ dữ liệu.
 
 | Tầng | Accuracy | Macro F1 |
 |---|:---:|:---:|
 | Biển báo / nền | 0,968 | 0,955 |
-| Loại biển (52 lớp) | 0,891 | 0,802 |
-| End-to-end | 0,952 | 0,753 |
+| Phân loại biển báo (52 lớp) | 0,891 | 0,802 |
+| **End-to-end** | **0,952** | **0,753** |
 
-<img src="docs/images/demo_2.png" alt="Kết quả nhận diện" width="100%">
-<img src="docs/images/demo_3.png" alt="Kết quả nhận diện" width="100%">
+<p align="center">
+  <img src="docs/images/demo_2.png" alt="Ví dụ nhận diện" width="100%">
+  <img src="docs/images/demo_3.png" alt="Ví dụ nhận diện" width="100%">
+</p>
 
-## Cài đặt và chạy
+## Cài đặt
 
 ```bash
 git clone https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition.git
@@ -63,35 +80,63 @@ cd vietnam-traffic-sign-recognition
 pip install -r requirements.txt
 ```
 
-Tải `svm_binary.joblib` và `svm_multiclass.joblib` từ [Releases](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest) (hoặc [Google Drive](https://drive.google.com/drive/folders/1M7t15tlBiaW2yPIPrH99wrzfbEpIRdEZ)) vào `outputs/models/`, sau đó chạy:
+Tải các model đã huấn luyện từ [Releases](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest) và đặt vào `outputs/models/`:
+
+| File | Mô tả | Dung lượng |
+|---|---|---|
+| `svm_binary.joblib` | Tầng 1: biển báo / nền | 81 MB |
+| `svm_multiclass.joblib` | Tầng 2: phân loại 52 lớp | 52 MB |
+
+## Sử dụng
+
+**Nhận diện**
 
 ```bash
-python predict.py --image duong/dan/anh.jpg
+python predict.py --image duong/dan/anh.jpg          # một ảnh
+python predict.py --image duong/dan/thu_muc          # cả thư mục
+python predict.py --image duong/dan/anh.jpg --lang en   # tên lớp tiếng Anh
 ```
 
-Kết quả được lưu vào `outputs/predictions/`. Để huấn luyện lại, đặt bộ dữ liệu VNST vào `data/raw/` và chạy lần lượt các notebook `00` → `06` (xem [docs/HUONG_DAN_CHAY.md](docs/HUONG_DAN_CHAY.md)).
+Ảnh kết quả và file `detections.json` (lớp, độ tin cậy, khung bao) được lưu vào `outputs/predictions/`.
+
+**Huấn luyện**
+
+Đặt bộ dữ liệu vào `data/raw/images/` và `data/raw/labels/`, sau đó chạy lần lượt các notebook:
+
+| Notebook | Bước |
+|---|---|
+| `00_dataset_exploration` | Phân tích dữ liệu, loại ảnh trùng |
+| `01_task1_preprocessing` | Tiền xử lý |
+| `02_task2_candidate_boxes` | Phát hiện vùng ứng viên |
+| `03_task3_shape_verification` | Kiểm tra hình dạng |
+| `04_task4_roi` | Trích xuất và gán nhãn ROI |
+| `05_task5_hog` | Trích xuất đặc trưng HOG |
+| `06_task6_svm` | Huấn luyện SVM và chọn ngưỡng |
+| `run_pipeline` | Demo end-to-end và đo thời gian |
+
+Hướng dẫn chi tiết: [docs/HUONG_DAN_CHAY.md](docs/HUONG_DAN_CHAY.md).
+
+## Dữ liệu
+
+Bộ dữ liệu biển báo giao thông Việt Nam VNST (Kaggle): 3.216 ảnh đường phố, nhãn định dạng YOLO, còn 2.532 ảnh sau khi loại ảnh gần trùng. Repo chỉ kèm 5 ảnh mẫu.
 
 ## Cấu trúc thư mục
 
 ```
-├── predict.py        # chạy nhận diện bằng dòng lệnh
-├── config.yaml       # tham số pipeline
-├── src/              # tiền xử lý, phát hiện, đặc trưng, phân loại, pipeline
-├── notebooks/        # mỗi bước một notebook + demo end-to-end
-├── data/raw/         # ảnh mẫu, nhãn và tên lớp
-└── docs/             # hướng dẫn và hình ảnh
+├── config.yaml          # tham số pipeline
+├── predict.py           # nhận diện bằng dòng lệnh
+├── requirements.txt
+├── src/                 # tiền xử lý, phát hiện, đặc trưng, phân loại, pipeline
+├── notebooks/           # mỗi bước một notebook
+├── data/raw/            # ảnh mẫu, nhãn, tên lớp, danh sách chia tập
+└── docs/                # hình ảnh và hướng dẫn tiếng Việt
 ```
 
 ## Tài liệu tham khảo
 
-- VNST – bộ dữ liệu biển báo giao thông Việt Nam, Kaggle.
-- Vieira, L. (2024). *Comparing Performance of Preprocessing Techniques for Traffic Sign Recognition Using a HOG-SVM.*
-- Dalal, N. & Triggs, B. (2005). *Histograms of Oriented Gradients for Human Detection.* CVPR.
+- L. Vieira, *Comparing Performance of Preprocessing Techniques for Traffic Sign Recognition Using a HOG-SVM*, 2024.
+- N. Dalal and B. Triggs, *Histograms of Oriented Gradients for Human Detection*, CVPR 2005.
 
 ## Giấy phép
 
-[MIT](LICENSE). Bộ dữ liệu không thuộc phạm vi giấy phép này.
-
-## Tác giả
-
-**Lê Ngọc Thiên Ý** · [GitHub](https://github.com/LeNgocThienY)
+Phát hành theo [giấy phép MIT](LICENSE). Bộ dữ liệu tuân theo giấy phép riêng của nó.
