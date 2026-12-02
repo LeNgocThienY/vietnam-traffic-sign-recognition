@@ -4,6 +4,8 @@
 
 ### Detecting and classifying 52 Vietnamese traffic signs with classical computer vision, no deep learning
 
+**English · [Tiếng Việt](README.vi.md)**
+
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-SVM-F7931E?logo=scikitlearn&logoColor=white)
@@ -236,8 +238,6 @@ The code is released under the [MIT License](LICENSE). The dataset is not covere
 
 ## 👤 Author
 
-**Lê Ngọc Thiên Ý**: designed, implemented and evaluated this project on my own.
-
-I'm interested in computer vision and machine learning roles. Feel free to reach out or open an issue with questions about the project.
+**Lê Ngọc Thiên Ý**
 
 [![GitHub](https://img.shields.io/badge/GitHub-LeNgocThienY-181717?logo=github)](https://github.com/LeNgocThienY)
