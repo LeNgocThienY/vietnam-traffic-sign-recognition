@@ -102,10 +102,17 @@ python predict.py --image duong/dan/anh.jpg --lang en   # tên lớp tiếng Anh
 Đặt bộ dữ liệu vào `data/raw/images/` và `data/raw/labels/`, sau đó:
 
 ```bash
-python train.py --workers 8                                    # huấn luyện lại hai tầng SVM
-python evaluate.py                                             # mAP@0.5, precision, recall, tốc độ
-python evaluate.py --yolo outputs/models/yolov8n_vnst.pt       # so sánh với YOLOv8 trên cùng tập ảnh
-python app.py                                                  # web demo chạy cục bộ (Gradio)
+# Huấn luyện lại hai tầng SVM
+python train.py --workers 8
+
+# mAP@0.5, precision, recall và tốc độ trên tập kiểm định
+python evaluate.py
+
+# Các chỉ số tương tự cho model YOLOv8 để so sánh
+python evaluate.py --yolo outputs/models/yolov8n_vnst.pt
+
+# Web demo chạy cục bộ (Gradio)
+python app.py
 ```
 
 Các notebook trình bày quá trình khảo sát và lựa chọn tham số cho từng bước:
