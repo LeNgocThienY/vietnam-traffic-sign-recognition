@@ -19,8 +19,7 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y libgl1
-          pip install opencv-python-headless "numpy<2" "scikit-learn<2" "scikit-image<1" pyyaml "pillow<11" joblib pytest pyflakes
+          pip install opencv-python-headless "numpy<2" "scikit-learn<2" "scikit-image<1" pyyaml "pillow<11" joblib matplotlib pytest pyflakes
       - name: Lint
         run: pyflakes predict.py train.py evaluate.py src tests
       - name: Run tests
