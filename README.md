@@ -2,7 +2,7 @@
 
 # Vietnam Traffic Sign Recognition
 
-Detection and classification of 52 Vietnamese traffic sign classes with classical computer vision and a two-stage HOG + SVM classifier.
+Detection and classification of 52 Vietnamese traffic sign classes with classical computer vision and a two-stage HOG + SVM classifier, benchmarked against a fine-tuned YOLOv8n.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
@@ -30,7 +30,7 @@ Detection and classification of 52 Vietnamese traffic sign classes with classica
 
 - **No deep learning:** every stage is built from interpretable image processing and classical ML.
 - **52 sign classes** with Vietnamese and English names.
-- **95.2% end-to-end accuracy** on held-out images.
+- **Benchmarked against YOLOv8n** on the same images and metric, with an error analysis of where the classical pipeline loses accuracy.
 - **One-line inference** on a single image or a whole folder via `predict.py`.
 - **Config-driven:** all tuned parameters live in a single `config.yaml`.
 
@@ -58,13 +58,33 @@ flowchart LR
 
 ## Results
 
-Evaluated on 517 validation images, split by source image to avoid data leakage.
+### Detection benchmark
+
+The pipeline and a fine-tuned YOLOv8n are scored by the same script (`evaluate.py`) on the same 639 validation images containing 1,645 signs. The metric is Pascal VOC mAP@0.5 on whole images. Timing is CPU only on a 4 vCPU machine.
+
+| Model | mAP@0.5 | Precision | Recall | CPU time / image | Model size |
+|---|:---:|:---:|:---:|:---:|:---:|
+| HOG + SVM (this pipeline) | 0.489 | 0.558 | 0.581 | ~10 s | 133 MB |
+| YOLOv8n, fine-tuned | **0.958** | **0.930** | **0.942** | **0.05 s** | **6.3 MB** |
+
+Precision and recall use each model's default thresholds (confidence 0.25 for YOLOv8n). Per-class AP for both models is in [`outputs/eval_results.json`](outputs/eval_results.json).
+
+### Error analysis
+
+- **Candidate proposals cap recall.** Only 69.3% of the signs are covered by a candidate region (IoU ≥ 0.5), so the classifier never sees the rest. That bound is reached even though the proposal stage already returns about 360 regions per image. Of the signs that are proposed, 84% end up correctly detected.
+- **Accuracy depends on the sign family.** Mean AP is 0.61 for prohibitory signs (P.\*, 22 classes), 0.40 for warning signs (W.\*, 18 classes) and 0.29 for mandatory signs (R.\*, 4 classes).
+- **Rare classes fail.** The 5 classes with AP 0 have only 1 to 5 validation instances each. On the 23 classes with at least 20 instances, mean AP is 0.57 (YOLOv8n: 0.96).
+- **Speed.** About 86% of the run time (~9 s per image) goes to scoring around 360 regions with two RBF-SVMs; preprocessing and proposals take ~1.5 s.
+
+### Classifier on candidate regions
+
+Measured in `06_svm_classifier` on cropped candidate regions rather than whole images. Most regions are background, so these figures are higher than the detection metrics above.
 
 | Stage | Accuracy | Macro F1 |
 |---|:---:|:---:|
 | Sign vs background | 0.968 | 0.955 |
 | Sign classification (52 classes) | 0.891 | 0.802 |
-| **End-to-end** | **0.952** | **0.753** |
+| Both stages | 0.952 | 0.753 |
 
 <img src="docs/images/demo_crossing.jpg" alt="Detection example" width="100%">
 
@@ -82,8 +102,9 @@ Download the pre-trained models from [Release v1.0](https://github.com/LeNgocThi
 |---|---|---|
 | [`svm_binary.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_binary.joblib) | Stage 1: sign vs background | 81 MB |
 | [`svm_multiclass.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_multiclass.joblib) | Stage 2: 52-class classifier | 52 MB |
+| [`yolov8n_vnst.pt`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/yolov8n_vnst.pt) | YOLOv8n baseline (optional, for comparison) | 6.3 MB |
 
-`app.py` downloads them automatically on first run.
+`app.py` downloads these files automatically on first run.
 
 ## Usage
 
