@@ -2,7 +2,6 @@
 from pathlib import Path
 import yaml
 import cv2
-import numpy as np
 
 
 def load_config(project_root=None):
