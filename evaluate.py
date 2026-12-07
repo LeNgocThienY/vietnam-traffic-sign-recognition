@@ -11,6 +11,7 @@ import json
 import logging
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -19,6 +20,7 @@ import numpy as np
 PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.boxes import xywh_to_xyxy  # noqa: E402
 from src.classifier import load_model  # noqa: E402
 from src.data import list_images, load_ground_truth, read_split  # noqa: E402
 from src.metrics import evaluate_detections  # noqa: E402
@@ -39,28 +41,54 @@ def parse_args():
     p.add_argument("--yolo", type=Path, default=None, help="Optional YOLO weights to evaluate as well.")
     p.add_argument("--iou", type=float, default=0.5)
     p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--workers", type=int, default=1,
+                   help="Parallel processes for HOG + SVM. Latency is only comparable with --workers 1.")
     p.add_argument("--output", type=Path, default=PROJECT_ROOT / "outputs/eval")
     return p.parse_args()
 
 
-def hog_svm_detector(model_dir):
-    model_bin, scaler_bin = load_model(model_dir / "svm_binary.joblib")
-    model_multi, scaler_multi = load_model(model_dir / "svm_multiclass.joblib")
-
-    def detect(image_path):
-        _, _, dets = run_pipeline_on_image(
-            image_path, project_root=PROJECT_ROOT,
-            model_bin=model_bin, scaler_bin=scaler_bin,
-            model_multi=model_multi, scaler_multi=scaler_multi,
-        )
-        return [(d["predicted_class"], d["confidence"],
-                 (d["bounding_box"][0], d["bounding_box"][1],
-                  d["bounding_box"][0] + d["bounding_box"][2], d["bounding_box"][1] + d["bounding_box"][3]))
-                for d in dets]
-    return detect
+_HOG_SVM_MODELS = None
 
 
-def yolo_detector(weights):
+def _load_hog_svm(model_dir):
+    global _HOG_SVM_MODELS
+    model_bin, scaler_bin = load_model(Path(model_dir) / "svm_binary.joblib")
+    model_multi, scaler_multi = load_model(Path(model_dir) / "svm_multiclass.joblib")
+    _HOG_SVM_MODELS = dict(model_bin=model_bin, scaler_bin=scaler_bin,
+                           model_multi=model_multi, scaler_multi=scaler_multi)
+
+
+def _hog_svm_detect(image_path):
+    _, _, dets = run_pipeline_on_image(image_path, project_root=PROJECT_ROOT, **_HOG_SVM_MODELS)
+    return [(d["predicted_class"], d["confidence"], xywh_to_xyxy(d["bounding_box"])) for d in dets]
+
+
+def _timed(detect, image_path):
+    start = time.perf_counter()
+    dets = detect(image_path)
+    return image_path, dets, time.perf_counter() - start
+
+
+def _hog_svm_timed(image_path):
+    return _timed(_hog_svm_detect, image_path)
+
+
+def hog_svm_runner(model_dir, workers=1):
+    """Yield (image_path, detections, seconds) for each image, optionally in parallel."""
+    def run_images(image_paths):
+        if workers > 1:
+            with ProcessPoolExecutor(workers, initializer=_load_hog_svm, initargs=(model_dir,)) as pool:
+                yield from pool.map(_hog_svm_timed, image_paths, chunksize=2)
+        else:
+            _load_hog_svm(model_dir)
+            _hog_svm_detect(image_paths[0])  # warm-up
+            for path in image_paths:
+                yield _hog_svm_timed(path)
+    return run_images
+
+
+def yolo_runner(weights):
+    """Yield (image_path, detections, seconds) for each image, on CPU."""
     from ultralytics import YOLO
 
     model = YOLO(str(weights))
@@ -70,16 +98,19 @@ def yolo_detector(weights):
         boxes = r.boxes
         return [(int(c), float(s), tuple(float(v) for v in b))
                 for b, c, s in zip(boxes.xyxy.numpy(), boxes.cls.numpy(), boxes.conf.numpy(), strict=True)]
-    return detect
+
+    def run_images(image_paths):
+        detect(image_paths[0])  # warm-up
+        for path in image_paths:
+            yield _timed(detect, path)
+    return run_images
 
 
-def run(name, detect, image_paths, ground_truths, iou, score_threshold):
-    detect(image_paths[0])  # warm-up
+def run(name, run_images, image_paths, ground_truths, iou, score_threshold):
     predictions, latencies = {}, []
-    for i, path in enumerate(image_paths, 1):
-        start = time.perf_counter()
-        predictions[path.stem] = detect(path)
-        latencies.append(time.perf_counter() - start)
+    for i, (path, dets, seconds) in enumerate(run_images(image_paths), 1):
+        predictions[path.stem] = dets
+        latencies.append(seconds)
         if i % 50 == 0:
             log.info("  [%s] %d/%d", name, i, len(image_paths))
     metrics = evaluate_detections(predictions, ground_truths, iou_threshold=iou,
@@ -112,13 +143,16 @@ def main():
 
     # (detector, confidence threshold for precision / recall). HOG + SVM already applies
     # its own tuned thresholds; YOLO keeps all boxes for mAP and uses 0.25 for P / R.
-    detectors = {"hog_svm": (hog_svm_detector(args.models), 0.0)}
+    svm_files = [args.models / "svm_binary.joblib", args.models / "svm_multiclass.joblib"]
+    detectors = {"hog_svm": (hog_svm_runner(args.models, args.workers), 0.0, svm_files)}
     if args.yolo:
-        detectors["yolov8n"] = (yolo_detector(args.yolo), 0.25)
+        detectors["yolov8n"] = (yolo_runner(args.yolo), 0.25, [args.yolo])
 
     results = {}
-    for name, (detect, score_thr) in detectors.items():
-        results[name] = run(name, detect, images, ground_truths, args.iou, score_thr)
+    for name, (run_images, score_thr, files) in detectors.items():
+        results[name] = run(name, run_images, images, ground_truths, args.iou, score_thr)
+        results[name]["model_size_mb"] = round(sum(f.stat().st_size for f in files) / 1e6, 1)
+        results[name]["workers"] = args.workers if name == "hog_svm" else 1
 
     rows = [f"{'Model':<10} {'mAP@0.5':>8} {'Precision':>10} {'Recall':>8} {'Latency (s)':>12}"]
     rows += [f"{name:<10} {m['mAP50']:>8.3f} {m['precision']:>10.3f} {m['recall']:>8.3f} "

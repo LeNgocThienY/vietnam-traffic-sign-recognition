@@ -2,7 +2,7 @@
 
 # Nhận diện biển báo giao thông Việt Nam
 
-Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam bằng Computer Vision cổ điển và bộ phân loại HOG + SVM hai tầng.
+Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam bằng Computer Vision cổ điển và bộ phân loại HOG + SVM hai tầng, có so sánh với YOLOv8n đã fine-tune.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
@@ -30,7 +30,7 @@ Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam bằng
 
 - **Không dùng deep learning:** mọi bước đều dựa trên xử lý ảnh và học máy cổ điển, dễ giải thích.
 - **52 lớp biển báo**, có tên tiếng Việt và tiếng Anh.
-- **Độ chính xác end-to-end 95,2%** trên tập ảnh kiểm định.
+- **So sánh với YOLOv8n** trên cùng tập ảnh và cùng thước đo, kèm phân tích pipeline cổ điển mất độ chính xác ở đâu.
 - **Chạy nhận diện bằng một dòng lệnh** cho một ảnh hoặc cả thư mục qua `predict.py`.
 - **Quản lý tham số tập trung** trong một file `config.yaml`.
 
@@ -58,13 +58,33 @@ flowchart LR
 
 ## Kết quả
 
-Đánh giá trên 517 ảnh kiểm định, chia theo ảnh gốc để tránh rò rỉ dữ liệu.
+### So sánh khả năng phát hiện
+
+Pipeline và một mô hình YOLOv8n đã fine-tune được chấm bằng cùng một script (`evaluate.py`) trên cùng 639 ảnh kiểm định, chứa 1.645 biển báo. Thước đo là mAP@0.5 theo chuẩn Pascal VOC trên toàn ảnh. Thời gian đo chỉ bằng CPU trên máy 4 vCPU.
+
+| Mô hình | mAP@0.5 | Precision | Recall | Thời gian CPU / ảnh | Dung lượng |
+|---|:---:|:---:|:---:|:---:|:---:|
+| HOG + SVM (pipeline này) | 0,489 | 0,558 | 0,581 | ~10 s | 133 MB |
+| YOLOv8n, đã fine-tune | **0,958** | **0,930** | **0,942** | **0,05 s** | **6,3 MB** |
+
+Precision và recall dùng ngưỡng mặc định của từng mô hình (độ tin cậy 0,25 với YOLOv8n). AP của từng lớp cho cả hai mô hình nằm trong [`outputs/eval_results.json`](outputs/eval_results.json).
+
+### Phân tích lỗi
+
+- **Bước tìm vùng ứng viên giới hạn recall.** Chỉ 69,3% số biển báo được một vùng ứng viên bao trúng (IoU ≥ 0,5), phần còn lại bộ phân loại không bao giờ nhìn thấy. Giới hạn này vẫn xảy ra dù bước đề xuất đã trả về khoảng 360 vùng mỗi ảnh. Trong số biển báo được đề xuất, 84% được nhận diện đúng.
+- **Độ chính xác phụ thuộc nhóm biển.** AP trung bình là 0,61 với biển cấm (P.\*, 22 lớp), 0,40 với biển cảnh báo (W.\*, 18 lớp) và 0,29 với biển hiệu lệnh (R.\*, 4 lớp).
+- **Lớp hiếm bị bỏ sót.** 5 lớp có AP bằng 0 chỉ có từ 1 đến 5 mẫu kiểm định mỗi lớp. Trên 23 lớp có từ 20 mẫu trở lên, AP trung bình là 0,57 (YOLOv8n: 0,96).
+- **Tốc độ.** Khoảng 86% thời gian chạy (~9 s mỗi ảnh) dành cho việc chấm khoảng 360 vùng bằng hai SVM RBF; tiền xử lý và đề xuất vùng chỉ mất ~1,5 s.
+
+### Bộ phân loại trên vùng ứng viên
+
+Đo trong `06_svm_classifier` trên các vùng ứng viên đã cắt, không phải trên toàn ảnh. Phần lớn các vùng là nền nên các con số này cao hơn kết quả phát hiện ở trên.
 
 | Tầng | Accuracy | Macro F1 |
 |---|:---:|:---:|
 | Biển báo / nền | 0,968 | 0,955 |
 | Phân loại biển báo (52 lớp) | 0,891 | 0,802 |
-| **End-to-end** | **0,952** | **0,753** |
+| Cả hai tầng | 0,952 | 0,753 |
 
 <img src="docs/images/demo_crossing.jpg" alt="Ví dụ nhận diện" width="100%">
 
@@ -82,8 +102,9 @@ Tải các model đã huấn luyện từ [Release v1.0](https://github.com/LeNg
 |---|---|---|
 | [`svm_binary.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_binary.joblib) | Tầng 1: biển báo / nền | 81 MB |
 | [`svm_multiclass.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_multiclass.joblib) | Tầng 2: phân loại 52 lớp | 52 MB |
+| [`yolov8n_vnst.pt`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/yolov8n_vnst.pt) | Mô hình YOLOv8n để so sánh (không bắt buộc) | 6,3 MB |
 
-`app.py` tự tải hai file này ở lần chạy đầu tiên.
+`app.py` tự tải các file này ở lần chạy đầu tiên.
 
 ## Sử dụng
 
