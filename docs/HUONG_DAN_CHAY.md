@@ -107,7 +107,7 @@ pytest                          # kiểm tra cài đặt
 | `03_shape_verification` | output 01 | `data/processed/shapes/merged/*.json` | `shapes` |
 | `04_roi_extraction` | output 02 và 03 | `data/processed/rois/images`, `rois/meta/roi_manifest.json` | `roi` |
 | `05_hog_features` | output 04 | `data/processed/hog_features/X_*.npy`, `y_*.npy` | `hog` |
-| `06_svm_classifier` | output 05 | `outputs/models/svm_*.joblib` | `classifier` |
+| `06_svm_classifier` | output 05 | `outputs/models/svm_*.joblib`, `outputs/metrics.json` | `classifier` |
 | `08_pipeline_demo` | model ở bước 6 hoặc model tải về | demo, thời gian xử lý | |
 
 Mỗi notebook tự xác định thư mục gốc của dự án khi chạy từ `notebooks/`, không cần sửa đường dẫn.

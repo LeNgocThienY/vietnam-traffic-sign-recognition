@@ -1,0 +1,19 @@
+{
+  "source": "notebooks/06_svm_classifier.ipynb, ROI-level validation split",
+  "stage1_sign_vs_background": {
+    "accuracy": 0.9679569341194566,
+    "f1_macro": 0.9550216915127718
+  },
+  "stage2_sign_class": {
+    "accuracy": 0.8906414300736067,
+    "f1_macro": 0.8024607331125629
+  },
+  "end_to_end": {
+    "accuracy": 0.9515508843886183,
+    "f1_macro": 0.7526442509145863
+  },
+  "thresholds": {
+    "bin_thr": 0.5,
+    "multi_thr": 0.3
+  }
+}
