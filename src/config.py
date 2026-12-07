@@ -33,17 +33,41 @@ def load_config(project_root: str | Path | None = None) -> tuple[dict, Path, Pat
     return cfg, project_root, config_path
 
 
-def save_config(cfg: dict, config_path: str | Path) -> None:
-    """Write the config back, converting tuples to lists so the YAML stays plain."""
-    def _sanitize(obj):
-        if isinstance(obj, (tuple, list)):
-            return [_sanitize(v) for v in obj]
-        if isinstance(obj, dict):
-            return {k: _sanitize(v) for k, v in obj.items()}
-        return obj
+class _ConfigDumper(yaml.SafeDumper):
+    """Block-style mappings with short inline lists, e.g. `resize: [64, 64]`."""
 
+
+_ConfigDumper.add_representer(
+    list, lambda dumper, value: dumper.represent_sequence("tag:yaml.org,2002:seq", value, flow_style=True)
+)
+
+
+def _to_plain(obj):
+    """Convert tuples and NumPy scalars to plain Python types for safe YAML output."""
+    if isinstance(obj, (tuple, list)):
+        return [_to_plain(v) for v in obj]
+    if isinstance(obj, dict):
+        return {k: _to_plain(v) for k, v in obj.items()}
+    if hasattr(obj, "item") and not isinstance(obj, (str, bytes)):
+        return obj.item()
+    return obj
+
+
+def save_config(cfg: dict, config_path: str | Path) -> None:
+    """Write the config back, keeping the file's header comment and section order."""
+    config_path = Path(config_path)
+    header = ""
+    if config_path.exists():
+        with open(config_path, encoding="utf-8") as f:
+            header = "".join(line for line in f if line.startswith("#"))
+
+    sections = [
+        yaml.dump({key: value}, Dumper=_ConfigDumper, allow_unicode=True,
+                  default_flow_style=False, sort_keys=False)
+        for key, value in _to_plain(cfg).items()
+    ]
     with open(config_path, "w", encoding="utf-8") as f:
-        yaml.dump(_sanitize(cfg), f, allow_unicode=True, default_flow_style=False)
+        f.write(header + "\n".join(sections))
 
 
 _DEFAULT_CIRCLE = dict(dp=1.2, min_dist=30, param1=120, param2=40, min_radius=10, max_radius=100)

@@ -53,3 +53,13 @@ def test_split_by_image():
     paths = list_images(ROOT / "data/raw/images")
     train, val = split_images(paths, {"0589"})
     assert [p.stem for p in val] == ["0589"] and len(train) == len(paths) - 1
+
+
+def test_save_config_round_trip(tmp_path):
+    from src.config import load_config, save_config
+
+    cfg, _, config_path = load_config(ROOT)
+    out = tmp_path / "config.yaml"
+    out.write_text(config_path.read_text(encoding="utf-8"), encoding="utf-8")
+    save_config(cfg, out)
+    assert out.read_text(encoding="utf-8") == config_path.read_text(encoding="utf-8")
