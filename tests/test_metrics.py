@@ -1,7 +1,7 @@
 import pytest
 
-from src.detection_metrics import average_precision, evaluate_detections
-from src.utils import compute_iou
+from src.boxes import compute_iou
+from src.metrics import average_precision, evaluate_detections
 
 
 def test_iou_identical_and_disjoint():

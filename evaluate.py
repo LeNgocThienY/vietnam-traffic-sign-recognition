@@ -8,6 +8,7 @@ Example:
 """
 import argparse
 import json
+import logging
 import sys
 import time
 from pathlib import Path
@@ -19,9 +20,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.classifier import load_model  # noqa: E402
-from src.dataset import list_images, load_ground_truth, read_split  # noqa: E402
-from src.detection_metrics import evaluate_detections  # noqa: E402
+from src.data import list_images, load_ground_truth, read_split  # noqa: E402
+from src.metrics import evaluate_detections  # noqa: E402
 from src.pipeline import run_pipeline_on_image  # noqa: E402
+
+log = logging.getLogger("evaluate")
 
 
 def parse_args():
@@ -64,8 +67,9 @@ def yolo_detector(weights):
 
     def detect(image_path):
         r = model.predict(str(image_path), conf=0.001, verbose=False, device="cpu")[0]
+        boxes = r.boxes
         return [(int(c), float(s), tuple(float(v) for v in b))
-                for b, c, s in zip(r.boxes.xyxy.numpy(), r.boxes.cls.numpy(), r.boxes.conf.numpy())]
+                for b, c, s in zip(boxes.xyxy.numpy(), boxes.cls.numpy(), boxes.conf.numpy(), strict=True)]
     return detect
 
 
@@ -77,7 +81,7 @@ def run(name, detect, image_paths, ground_truths, iou, score_threshold):
         predictions[path.stem] = detect(path)
         latencies.append(time.perf_counter() - start)
         if i % 50 == 0:
-            print(f"  [{name}] {i}/{len(image_paths)}")
+            log.info("  [%s] %d/%d", name, i, len(image_paths))
     metrics = evaluate_detections(predictions, ground_truths, iou_threshold=iou,
                                   score_threshold=score_threshold)
     metrics.update({
@@ -89,6 +93,7 @@ def run(name, detect, image_paths, ground_truths, iou, score_threshold):
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = parse_args()
     images = list_images(args.images)
     if not args.all:
@@ -102,8 +107,8 @@ def main():
     for p in images:
         img = cv2.imread(str(p))
         ground_truths[p.stem] = load_ground_truth(args.labels / f"{p.stem}.txt", img.shape)
-    print(f"Evaluating on {len(images)} images, "
-          f"{sum(len(g) for g in ground_truths.values())} ground-truth signs")
+    log.info("Evaluating on %d images, %d ground-truth signs",
+             len(images), sum(len(g) for g in ground_truths.values()))
 
     # (detector, confidence threshold for precision / recall). HOG + SVM already applies
     # its own tuned thresholds; YOLO keeps all boxes for mAP and uses 0.25 for P / R.
@@ -115,15 +120,15 @@ def main():
     for name, (detect, score_thr) in detectors.items():
         results[name] = run(name, detect, images, ground_truths, args.iou, score_thr)
 
-    print(f"\n{'Model':<10} {'mAP@0.5':>8} {'Precision':>10} {'Recall':>8} {'Latency (s)':>12}")
-    for name, m in results.items():
-        print(f"{name:<10} {m['mAP50']:>8.3f} {m['precision']:>10.3f} {m['recall']:>8.3f} "
-              f"{m['median_latency_cpu_s']:>12.2f}")
+    rows = [f"{'Model':<10} {'mAP@0.5':>8} {'Precision':>10} {'Recall':>8} {'Latency (s)':>12}"]
+    rows += [f"{name:<10} {m['mAP50']:>8.3f} {m['precision']:>10.3f} {m['recall']:>8.3f} "
+             f"{m['median_latency_cpu_s']:>12.2f}" for name, m in results.items()]
+    log.info("\n%s", "\n".join(rows))
 
     args.output.mkdir(parents=True, exist_ok=True)
     with open(args.output / "eval_results.json", "w") as f:
         json.dump(results, f, indent=2, default=str)
-    print(f"\nSaved {args.output / 'eval_results.json'}")
+    log.info("Saved %s", args.output / "eval_results.json")
 
 
 if __name__ == "__main__":

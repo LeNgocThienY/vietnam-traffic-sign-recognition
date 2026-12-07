@@ -11,6 +11,7 @@ Example:
 """
 import argparse
 import json
+import logging
 import random
 import sys
 import time
@@ -24,10 +25,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.classifier import evaluate_svm, save_model, train_svm  # noqa: E402
-from src.data_loader import load_config  # noqa: E402
-from src.dataset import label_rois, list_images, load_ground_truth, read_split, split_images  # noqa: E402
-from src.feature_extraction import extract_hog_features  # noqa: E402
-from src.pipeline import load_pipeline_config, process_image_to_rois  # noqa: E402
+from src.config import load_config, load_pipeline_config  # noqa: E402
+from src.data import label_rois, list_images, load_ground_truth, read_split, split_images  # noqa: E402
+from src.features import extract_hog_features  # noqa: E402
+from src.pipeline import process_image_to_rois  # noqa: E402
+
+log = logging.getLogger("train")
 
 
 def parse_args():
@@ -38,7 +41,8 @@ def parse_args():
                    help="Images listed here are held out for validation.")
     p.add_argument("--output", type=Path, default=PROJECT_ROOT / "outputs/models")
     p.add_argument("--iou", type=float, default=0.5, help="IoU for a ROI to count as a sign.")
-    p.add_argument("--neg-per-pos", type=int, default=3, help="Background ROIs kept per sign ROI in each image.")
+    p.add_argument("--neg-per-pos", type=int, default=3,
+                   help="Background ROIs kept per sign ROI in each image.")
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--limit", type=int, default=None, help="Use only the first N images (quick test).")
     p.add_argument("--seed", type=int, default=42)
@@ -61,8 +65,8 @@ def extract_image_samples(job):
     random.Random(f"{seed}-{image_path.stem}").shuffle(negatives)
     kept = positives + negatives[: max(len(positives) * neg_per_pos, 1)]
 
-    resize_to = tuple(params["task4"]["resize"])
-    hog_params = params["task5"]["hog_params"]
+    resize_to = tuple(params["roi"]["resize"])
+    hog_params = params["hog"]["hog_params"]
     feats, labels = [], []
     for roi, cls in kept:
         feat, _ = extract_hog_features(roi["crop"], resize_to=resize_to, **hog_params)
@@ -84,19 +88,20 @@ def build_features(image_paths, args, params):
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     args = parse_args()
     params, _, _ = load_pipeline_config(PROJECT_ROOT)
-    svm_cfg = load_config(PROJECT_ROOT)[0]["task6"]["svm_params"]
+    svm_cfg = load_config(PROJECT_ROOT)[0]["classifier"]["svm_params"]
 
     images = list_images(args.images)[: args.limit]
     train_paths, val_paths = split_images(images, read_split(args.val_split))
-    print(f"Images: {len(train_paths)} train, {len(val_paths)} validation")
+    log.info("Images: %d train, %d validation", len(train_paths), len(val_paths))
 
     start = time.time()
     X_train, y_train = build_features(train_paths, args, params)
     X_val, y_val = build_features(val_paths, args, params) if val_paths else (None, None)
-    print(f"ROIs: {len(y_train)} train ({(y_train != -1).sum()} signs), "
-          f"{0 if y_val is None else len(y_val)} validation  [{time.time() - start:.0f}s]")
+    log.info("ROIs: %d train (%d signs), %d validation [%.0fs]", len(y_train), (y_train != -1).sum(),
+             0 if y_val is None else len(y_val), time.time() - start)
 
     common = dict(kernel=svm_cfg["kernel"], class_weight=svm_cfg["class_weight"], probability=True)
     clf_bin, scaler_bin = train_svm(X_train, (y_train != -1).astype(int),
@@ -108,7 +113,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     save_model(clf_bin, scaler_bin, args.output / "svm_binary.joblib")
     save_model(clf_multi, scaler_multi, args.output / "svm_multiclass.joblib")
-    print(f"Saved models to {args.output}")
+    log.info("Saved models to %s", args.output)
 
     if y_val is not None and len(y_val):
         bin_res = evaluate_svm(clf_bin, scaler_bin, X_val, (y_val != -1).astype(int))
@@ -118,7 +123,7 @@ def main():
             "stage2_accuracy": multi_res["accuracy"], "stage2_f1_macro": multi_res["f1_macro"],
             "train_rois": int(len(y_train)), "val_rois": int(len(y_val)),
         }
-        print(json.dumps(metrics, indent=2))
+        log.info("Validation metrics:\n%s", json.dumps(metrics, indent=2))
         with open(args.output / "train_metrics.json", "w") as f:
             json.dump(metrics, f, indent=2)
 

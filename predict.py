@@ -6,6 +6,7 @@ Examples:
 """
 import argparse
 import json
+import logging
 import sys
 import time
 from pathlib import Path
@@ -16,13 +17,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.classifier import load_model  # noqa: E402
-from src.pipeline import (  # noqa: E402
-    draw_detections,
-    load_pipeline_config,
-    run_pipeline_on_image,
-)
+from src.config import load_pipeline_config  # noqa: E402
+from src.data import IMAGE_EXTENSIONS  # noqa: E402
+from src.pipeline import run_pipeline_on_image  # noqa: E402
+from src.visualize import draw_detections  # noqa: E402
 
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
+log = logging.getLogger("predict")
 MODEL_URL = "https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases"
 
 
@@ -54,7 +54,7 @@ def load_class_names(lang):
 
 
 def load_models(params):
-    paths = [Path(params["task6"]["model_bin_path"]), Path(params["task6"]["model_multi_path"])]
+    paths = [Path(params["classifier"]["model_bin_path"]), Path(params["classifier"]["model_multi_path"])]
     missing = [p for p in paths if not p.exists()]
     if missing:
         names = ", ".join(p.name for p in missing)
@@ -66,6 +66,7 @@ def load_models(params):
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = parse_args()
     images = collect_images(args.image)
     if not images:
@@ -78,13 +79,13 @@ def main():
 
     report = {}
     for image_path in images:
-        start = time.time()
+        start = time.perf_counter()
         enhanced, _, detections = run_pipeline_on_image(
             image_path, project_root=PROJECT_ROOT,
             model_bin=model_bin, scaler_bin=scaler_bin,
             model_multi=model_multi, scaler_multi=scaler_multi,
         )
-        elapsed = time.time() - start
+        elapsed = time.perf_counter() - start
 
         annotated = draw_detections(enhanced, detections, class_names=class_names)
         out_path = args.output / f"{image_path.stem}_pred.jpg"
@@ -99,13 +100,13 @@ def main():
             }
             for d in detections
         ]
-        print(f"{image_path.name}: {len(detections)} sign(s) in {elapsed:.2f}s -> {out_path}")
+        log.info("%s: %d sign(s) in %.2fs -> %s", image_path.name, len(detections), elapsed, out_path)
         for d in report[image_path.name]:
-            print(f"    {d['class_name']:<45} conf={d['confidence']:.2f}  bbox={d['bbox_xywh']}")
+            log.info("    %-45s conf=%.2f  bbox=%s", d["class_name"], d["confidence"], d["bbox_xywh"])
 
     with open(args.output / "detections.json", "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
-    print(f"\nSaved detections to {args.output / 'detections.json'}")
+    log.info("Saved detections to %s", args.output / "detections.json")
 
 
 if __name__ == "__main__":

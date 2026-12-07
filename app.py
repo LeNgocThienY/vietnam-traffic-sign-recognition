@@ -1,4 +1,5 @@
 """Gradio web demo: upload a street photo and compare HOG + SVM with YOLOv8."""
+import logging
 import sys
 import time
 import urllib.request
@@ -11,8 +12,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.classifier import load_model  # noqa: E402
-from src.pipeline import draw_detections, load_pipeline_config, run_pipeline_on_image  # noqa: E402
+from src.pipeline import run_pipeline_on_image  # noqa: E402
+from src.visualize import draw_detections  # noqa: E402
 
+log = logging.getLogger("app")
 MODEL_DIR = PROJECT_ROOT / "outputs" / "models"
 RELEASE_URL = "https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest/download"
 MODEL_FILES = {
@@ -33,7 +36,7 @@ def ensure_model(filename):
             urllib.request.urlretrieve(f"{RELEASE_URL}/{filename}", path)
         except Exception as exc:  # noqa: BLE001
             path.unlink(missing_ok=True)
-            print(f"Could not download {filename}: {exc}")
+            log.warning("Could not download %s: %s", filename, exc)
             return None
     return path
 
@@ -44,7 +47,6 @@ def load_class_names(lang):
         return [line.strip() for line in f if line.strip()]
 
 
-PARAMS, _, _ = load_pipeline_config(PROJECT_ROOT)
 SVM_MODELS = None
 bin_path, multi_path = ensure_model(MODEL_FILES["svm_binary"]), ensure_model(MODEL_FILES["svm_multiclass"])
 if bin_path and multi_path:
@@ -53,9 +55,9 @@ if bin_path and multi_path:
 YOLO_MODEL = None
 yolo_path = ensure_model(MODEL_FILES["yolo"])
 if yolo_path:
-    from ultralytics import YOLO as YOLOModel
+    import ultralytics
 
-    YOLO_MODEL = YOLOModel(str(yolo_path))
+    YOLO_MODEL = ultralytics.YOLO(str(yolo_path))
 
 AVAILABLE = [name for name, ok in [(HOG_SVM, SVM_MODELS), (YOLO, YOLO_MODEL)] if ok is not None]
 
@@ -73,8 +75,9 @@ def run_hog_svm(image_path):
 def run_yolo(image_path, conf=0.25):
     result = YOLO_MODEL.predict(str(image_path), conf=conf, verbose=False)[0]
     detections = []
+    boxes = result.boxes
     for (x1, y1, x2, y2), cls, score in zip(
-        result.boxes.xyxy.cpu().numpy(), result.boxes.cls.cpu().numpy(), result.boxes.conf.cpu().numpy()
+        boxes.xyxy.cpu().numpy(), boxes.cls.cpu().numpy(), boxes.conf.cpu().numpy(), strict=True
     ):
         detections.append({
             "bounding_box": [int(x1), int(y1), int(x2 - x1), int(y2 - y1)],

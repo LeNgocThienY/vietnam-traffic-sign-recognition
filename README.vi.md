@@ -116,14 +116,14 @@ Các notebook trình bày quá trình khảo sát và lựa chọn tham số cho
 | Notebook | Bước |
 |---|---|
 | `00_dataset_exploration` | Phân tích dữ liệu, loại ảnh trùng |
-| `01_task1_preprocessing` | Tiền xử lý |
-| `02_task2_candidate_boxes` | Phát hiện vùng ứng viên |
-| `03_task3_shape_verification` | Kiểm tra hình dạng |
-| `04_task4_roi` | Trích xuất và gán nhãn ROI |
-| `05_task5_hog` | Trích xuất đặc trưng HOG |
-| `06_task6_svm` | Huấn luyện SVM và chọn ngưỡng |
+| `01_preprocessing` | Tiền xử lý |
+| `02_candidate_detection` | Phát hiện vùng ứng viên |
+| `03_shape_verification` | Kiểm tra hình dạng |
+| `04_roi_extraction` | Trích xuất và gán nhãn ROI |
+| `05_hog_features` | Trích xuất đặc trưng HOG |
+| `06_svm_classifier` | Huấn luyện SVM và chọn ngưỡng |
 | `07_yolov8_baseline` | Fine-tune YOLOv8n (Colab / Kaggle) |
-| `run_pipeline` | Demo end-to-end và đo thời gian |
+| `08_pipeline_demo` | Demo end-to-end và đo thời gian |
 
 Hướng dẫn chi tiết: [docs/HUONG_DAN_CHAY.md](docs/HUONG_DAN_CHAY.md).
 
@@ -140,7 +140,7 @@ Bộ dữ liệu biển báo giao thông Việt Nam VNST (Kaggle): 3.216 ảnh �
 ├── evaluate.py          # đánh giá mAP trên ảnh (HOG + SVM và YOLO)
 ├── app.py               # web demo Gradio
 ├── requirements.txt
-├── src/                 # tiền xử lý, phát hiện, đặc trưng, phân loại, độ đo, pipeline
+├── src/                 # mỗi bước pipeline một module, cùng config, data, metrics, visualize
 ├── tests/               # unit test (chạy tự động bằng GitHub Actions)
 ├── notebooks/           # thí nghiệm và khảo sát tham số, mỗi bước một notebook
 ├── data/raw/            # ảnh mẫu, nhãn, tên lớp, danh sách chia tập

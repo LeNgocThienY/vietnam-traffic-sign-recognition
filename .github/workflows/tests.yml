@@ -19,8 +19,8 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: |
-          pip install opencv-python-headless "numpy<2" "scikit-learn<2" "scikit-image<1" pyyaml "pillow<11" joblib matplotlib pytest pyflakes
+          pip install opencv-python-headless "numpy<2" "scikit-learn<2" "scikit-image<1" pyyaml "pillow<11" joblib matplotlib pytest ruff
       - name: Lint
-        run: pyflakes predict.py train.py evaluate.py src tests
+        run: ruff check .
       - name: Run tests
         run: pytest -q
