@@ -8,6 +8,7 @@ Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam bằng
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![tests](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml/badge.svg)](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml)
 
 [English](README.md) · **Tiếng Việt**
 
@@ -99,9 +100,18 @@ python predict.py --image duong/dan/anh.jpg --lang en   # tên lớp tiếng Anh
 
 Ảnh kết quả và file `detections.json` (lớp, độ tin cậy, khung bao) được lưu vào `outputs/predictions/`.
 
-**Huấn luyện**
+**Huấn luyện và đánh giá**
 
-Đặt bộ dữ liệu vào `data/raw/images/` và `data/raw/labels/`, sau đó chạy lần lượt các notebook:
+Đặt bộ dữ liệu vào `data/raw/images/` và `data/raw/labels/`, sau đó:
+
+```bash
+python train.py --workers 8                                    # huấn luyện lại hai tầng SVM
+python evaluate.py                                             # mAP@0.5, precision, recall, tốc độ
+python evaluate.py --yolo outputs/models/yolov8n_vnst.pt       # so sánh với YOLOv8 trên cùng tập ảnh
+python app.py                                                  # web demo chạy cục bộ (Gradio)
+```
+
+Các notebook trình bày quá trình khảo sát và lựa chọn tham số cho từng bước:
 
 | Notebook | Bước |
 |---|---|
@@ -112,6 +122,7 @@ python predict.py --image duong/dan/anh.jpg --lang en   # tên lớp tiếng Anh
 | `04_task4_roi` | Trích xuất và gán nhãn ROI |
 | `05_task5_hog` | Trích xuất đặc trưng HOG |
 | `06_task6_svm` | Huấn luyện SVM và chọn ngưỡng |
+| `07_yolov8_baseline` | Fine-tune YOLOv8n (Colab / Kaggle) |
 | `run_pipeline` | Demo end-to-end và đo thời gian |
 
 Hướng dẫn chi tiết: [docs/HUONG_DAN_CHAY.md](docs/HUONG_DAN_CHAY.md).
@@ -125,9 +136,13 @@ Bộ dữ liệu biển báo giao thông Việt Nam VNST (Kaggle): 3.216 ảnh �
 ```
 ├── config.yaml          # tham số pipeline
 ├── predict.py           # nhận diện bằng dòng lệnh
+├── train.py             # huấn luyện SVM hai tầng
+├── evaluate.py          # đánh giá mAP trên ảnh (HOG + SVM và YOLO)
+├── app.py               # web demo Gradio
 ├── requirements.txt
-├── src/                 # tiền xử lý, phát hiện, đặc trưng, phân loại, pipeline
-├── notebooks/           # mỗi bước một notebook
+├── src/                 # tiền xử lý, phát hiện, đặc trưng, phân loại, độ đo, pipeline
+├── tests/               # unit test (chạy tự động bằng GitHub Actions)
+├── notebooks/           # thí nghiệm và khảo sát tham số, mỗi bước một notebook
 ├── data/raw/            # ảnh mẫu, nhãn, tên lớp, danh sách chia tập
 └── docs/                # hình ảnh và hướng dẫn tiếng Việt
 ```

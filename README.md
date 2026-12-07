@@ -8,6 +8,7 @@ Detection and classification of 52 Vietnamese traffic sign classes with classica
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![tests](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml/badge.svg)](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml)
 
 **English** · [Tiếng Việt](README.vi.md)
 
@@ -99,9 +100,18 @@ python predict.py --image path/to/image.jpg --lang en   # English class names
 
 Annotated images and `detections.json` (class, confidence, bounding box) are written to `outputs/predictions/`.
 
-**Training**
+**Training and evaluation**
 
-Place the dataset in `data/raw/images/` and `data/raw/labels/`, then run the notebooks in order:
+Place the dataset in `data/raw/images/` and `data/raw/labels/`, then:
+
+```bash
+python train.py --workers 8                                    # retrain both SVM stages
+python evaluate.py                                             # mAP@0.5, precision, recall, latency
+python evaluate.py --yolo outputs/models/yolov8n_vnst.pt       # compare with YOLOv8 on the same images
+python app.py                                                  # local web demo (Gradio)
+```
+
+The notebooks document how each parameter was chosen:
 
 | Notebook | Stage |
 |---|---|
@@ -112,6 +122,7 @@ Place the dataset in `data/raw/images/` and `data/raw/labels/`, then run the not
 | `04_task4_roi` | ROI extraction and labelling |
 | `05_task5_hog` | HOG feature extraction |
 | `06_task6_svm` | SVM training and threshold tuning |
+| `07_yolov8_baseline` | YOLOv8n fine-tuning (Colab / Kaggle) |
 | `run_pipeline` | End-to-end demo and timing |
 
 ## Dataset
@@ -123,9 +134,13 @@ VNST Vietnamese traffic sign dataset (Kaggle): 3,216 street images with YOLO-for
 ```
 ├── config.yaml          # pipeline parameters
 ├── predict.py           # command-line inference
+├── train.py             # train the two-stage SVM
+├── evaluate.py          # image-level mAP evaluation (HOG + SVM and YOLO)
+├── app.py               # Gradio web demo
 ├── requirements.txt
-├── src/                 # preprocessing, detection, features, classifier, pipeline
-├── notebooks/           # one notebook per stage
+├── src/                 # preprocessing, detection, features, classifier, metrics, pipeline
+├── tests/               # unit tests (run in GitHub Actions)
+├── notebooks/           # experiments and parameter studies, one per stage
 ├── data/raw/            # sample images, labels, class names, split lists
 └── docs/                # images and Vietnamese guide
 ```

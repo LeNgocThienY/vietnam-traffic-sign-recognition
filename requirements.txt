@@ -10,6 +10,10 @@ imagehash>=4.3,<5
 tqdm>=4.65,<5
 joblib>=1.3,<2
 
+# Web demo (app.py) and YOLOv8 comparison (evaluate.py --yolo)
+gradio>=4.44
+ultralytics>=8.3.200
+
 # Jupyter (để mở/chạy notebook) — tuỳ máy có thể đã cài sẵn
 jupyter>=1.0
 ipykernel>=6.25
