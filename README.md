@@ -102,10 +102,17 @@ Annotated images and `detections.json` (class, confidence, bounding box) are wri
 Place the dataset in `data/raw/images/` and `data/raw/labels/`, then:
 
 ```bash
-python train.py --workers 8                                    # retrain both SVM stages
-python evaluate.py                                             # mAP@0.5, precision, recall, latency
-python evaluate.py --yolo outputs/models/yolov8n_vnst.pt       # compare with YOLOv8 on the same images
-python app.py                                                  # local web demo (Gradio)
+# Retrain both SVM stages
+python train.py --workers 8
+
+# mAP@0.5, precision, recall and latency on the validation images
+python evaluate.py
+
+# Same metrics for a YOLOv8 model, for comparison
+python evaluate.py --yolo outputs/models/yolov8n_vnst.pt
+
+# Local web demo (Gradio)
+python app.py
 ```
 
 The notebooks document how each parameter was chosen:
