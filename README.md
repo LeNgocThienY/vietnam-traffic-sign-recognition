@@ -12,7 +12,7 @@ Detection and classification of 52 Vietnamese traffic sign classes with classica
 
 **English** · [Tiếng Việt](README.vi.md)
 
-<img src="docs/images/demo_1.png" alt="Detected traffic signs" width="100%">
+<img src="docs/images/demo_main.jpg" alt="Detected traffic signs" width="100%">
 
 </div>
 
@@ -25,8 +25,6 @@ Detection and classification of 52 Vietnamese traffic sign classes with classica
 - [Usage](#usage)
 - [Dataset](#dataset)
 - [Project Structure](#project-structure)
-- [References](#references)
-- [License](#license)
 
 ## Highlights
 
@@ -68,10 +66,7 @@ Evaluated on 517 validation images, split by source image to avoid data leakage.
 | Sign classification (52 classes) | 0.891 | 0.802 |
 | **End-to-end** | **0.952** | **0.753** |
 
-<p align="center">
-  <img src="docs/images/demo_2.png" alt="Example detection" width="100%">
-  <img src="docs/images/demo_3.png" alt="Example detection" width="100%">
-</p>
+<img src="docs/images/demo_crossing.jpg" alt="Detection example" width="100%">
 
 ## Installation
 
@@ -146,12 +141,3 @@ VNST Vietnamese traffic sign dataset (Kaggle): 3,216 street images with YOLO-for
 ├── data/raw/            # sample images, labels, class names, split lists
 └── docs/                # images and Vietnamese guide
 ```
-
-## References
-
-- L. Vieira, *Comparing Performance of Preprocessing Techniques for Traffic Sign Recognition Using a HOG-SVM*, 2024.
-- N. Dalal and B. Triggs, *Histograms of Oriented Gradients for Human Detection*, CVPR 2005.
-
-## License
-
-Distributed under the [MIT License](LICENSE). The dataset is subject to its own license.

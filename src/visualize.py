@@ -78,20 +78,44 @@ def _get_font(size: int = 18) -> ImageFont.ImageFont:
 
 def draw_detections(image_bgr: np.ndarray, detections: Sequence[dict],
                     class_names: Sequence[str] | None = None, color: tuple = (0, 255, 0)) -> np.ndarray:
-    """Draw boxes with class name and confidence. Uses PIL so Vietnamese text renders correctly."""
+    """Draw boxes with a filled label (class name and confidence).
+
+    Uses PIL so Vietnamese text renders correctly. Line width and font size
+    scale with the image so labels stay readable on large photos.
+    """
     pil_img = Image.fromarray(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB))
     draw = ImageDraw.Draw(pil_img)
-    font = _get_font(18)
+    img_w, img_h = pil_img.size
+    scale = max(img_w, img_h) / 960
+    font = _get_font(max(12, round(14 * scale)))
+    line_width = max(2, round(2 * scale))
+    pad = max(2, round(3 * scale))
     color_rgb = (color[2], color[1], color[0])
+    placed: list[tuple[int, int, int, int]] = []
 
-    for det in detections:
+    def overlaps(rect):
+        return any(rect[0] < r[2] and r[0] < rect[2] and rect[1] < r[3] and r[1] < rect[3] for r in placed)
+
+    for det in sorted(detections, key=lambda d: d["bounding_box"][1]):
         x, y, w, h = det["bounding_box"]
         cls = det["predicted_class"]
         conf = det.get("confidence")
         name = class_names[cls] if class_names and 0 <= cls < len(class_names) else str(cls)
         label = f"{name} {conf:.2f}" if conf is not None else name
 
-        draw.rectangle([x, y, x + w, y + h], outline=color_rgb, width=2)
-        draw.text((x, max(y - 22, 0)), label, font=font, fill=color_rgb)
+        draw.rectangle([x, y, x + w, y + h], outline=color_rgb, width=line_width)
+
+        left, top, right, bottom = draw.textbbox((0, 0), label, font=font)
+        text_w, text_h = right - left, bottom - top
+        box_w, box_h = text_w + 2 * pad, text_h + 2 * pad
+        lx = min(max(x, 0), max(img_w - box_w, 0))
+        # Try above the box, then below, then further away, so labels do not cover each other
+        candidates = ([y - box_h, y + h] + [y - box_h * k for k in range(2, 6)]
+                      + [y + h + box_h * k for k in range(1, 5)])
+        candidates = [c for c in candidates if 0 <= c <= img_h - box_h] or [max(y - box_h, 0)]
+        ly = next((c for c in candidates if not overlaps((lx, c, lx + box_w, c + box_h))), candidates[0])
+        placed.append((lx, ly, lx + box_w, ly + box_h))
+        draw.rectangle([lx, ly, lx + box_w, ly + box_h], fill=color_rgb)
+        draw.text((lx + pad - left, ly + pad - top), label, font=font, fill=(0, 0, 0))
 
     return cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
