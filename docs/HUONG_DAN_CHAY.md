@@ -1,20 +1,16 @@
-# Nhận diện biển báo giao thông Việt Nam bằng Computer Vision cổ điển
+# Hướng dẫn chạy
 
-## 1. Cách chạy nhanh nhất — chỉ xem demo, không khảo sát lại tham số
+## 1. Chạy nhanh với model có sẵn
 
-`config.yaml` trong repo đã chứa đầy đủ tham số của cả 6 Task (kết quả sau khi khảo sát/tuning). `run_pipeline.ipynb` đọc trực tiếp file này qua `src/pipeline.py::load_pipeline_config()` để chạy lại Task 1–6 (candidate box, shape verification, ROI, HOG) trên ảnh mới bằng đúng tham số đã chốt, không cần tự khảo sát lại từ đầu.
+`config.yaml` đã chứa toàn bộ tham số đã khảo sát. `src/config.py::load_pipeline_config()` đọc file này để chạy pipeline trên ảnh mới với đúng tham số đã chốt.
 
-Vì `outputs/models/*.joblib` có dung lượng lớn (81 MB và 52 MB) nên không nằm trong repo. Model đã train sẵn (Task 6) được đăng ở mục Releases:
+Model đã huấn luyện (81 MB và 52 MB) không nằm trong repo mà được đăng ở mục Releases:
 
-> **Tải model:** https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest (bản dự phòng: https://drive.google.com/drive/folders/1M7t15tlBiaW2yPIPrH99wrzfbEpIRdEZ)
+> https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest
 
-Các bước để chạy demo end-to-end:
-
-1. Tải 2 file `svm_binary.joblib` và `svm_multiclass.joblib` từ link ở trên, đặt vào thư mục `outputs/models/`.
-2. Chạy bằng dòng lệnh: `python predict.py --image duong/dan/anh.jpg` (hoặc truyền cả một thư mục ảnh). Ảnh kết quả và file `detections.json` được lưu vào `outputs/predictions/`.
-3. Hoặc chạy notebook: đặt vài ảnh vào thư mục `test/`, mở `notebooks/run_pipeline.ipynb` và chạy toàn bộ. Notebook này nạp 2 model cùng tham số trong `config.yaml`, hiển thị kết quả từng bước, in bounding box, lớp biển báo và thời gian xử lý trung bình.
-
-Nếu muốn chạy lại toàn bộ pipeline từ đầu, tự khảo sát tham số và train lại model thay vì dùng model có sẵn, xem mục 5.
+1. Tải `svm_binary.joblib` và `svm_multiclass.joblib`, đặt vào `outputs/models/`.
+2. Chạy `python predict.py --image duong/dan/anh.jpg` (hoặc truyền cả thư mục). Ảnh kết quả và `detections.json` được lưu vào `outputs/predictions/`.
+3. Hoặc chạy `python app.py` để mở web demo, hay mở `notebooks/08_pipeline_demo.ipynb` để xem kết quả từng bước và thời gian xử lý.
 
 ## 2. Kiến trúc pipeline
 
@@ -22,137 +18,96 @@ Nếu muốn chạy lại toàn bộ pipeline từ đầu, tự khảo sát tham
 Ảnh gốc
   │
   ▼
-Task 1 — Tiền xử lý (Median Blur 3×3 + Dynamic CLAHE trên kênh L/LAB)
+Tiền xử lý          src/preprocessing.py   Median Blur 3×3 + Dynamic CLAHE trên kênh L (LAB)
   │
   ▼
-Task 2 — Candidate box: HSV threshold + MSER + Canny/Convex Hull → NMS hợp nhất
+Vùng ứng viên       src/candidates.py      Ngưỡng HSV + MSER + Canny/Convex Hull, hợp nhất bằng NMS
   │
   ▼
-Task 3 — Shape verification: Hough Circle (biển tròn P.*/R.*) +
-         Polygon Approx (tam giác W.*, chữ nhật I.*/S.*)
+Kiểm tra hình dạng  src/shapes.py          Hough Circle (biển tròn P.*, R.*),
+  │                                        xấp xỉ đa giác (tam giác W.*, chữ nhật I.*, S.*)
+  ▼
+Trích xuất ROI      src/roi.py             Gộp hai nguồn, NMS, lọc kích thước và tỷ lệ khung
   │
   ▼
-Task 4 — ROI extraction: hợp nhất Task 2 + Task 3, NMS, lọc kích thước/tỷ lệ khung,
-         gán nhãn theo GT, chia train/val theo ảnh gốc
+Đặc trưng HOG       src/features.py        9 hướng, cell 8×8, block 2×2 (1.764 chiều)
   │
   ▼
-Task 5 — Trích xuất đặc trưng HOG (orientations=9, pixels_per_cell=8×8, cells_per_block=2×2)
+Phân loại           src/classifier.py      SVM nhị phân (biển / nền) → SVM đa lớp (52 lớp)
   │
   ▼
-Task 6 — SVM 2 tầng: Tầng 1 nhị phân (biển/nền) -> Tầng 2 đa lớp (52 lớp biển báo)
-  │
-  ▼
-Kết quả: bounding box + lớp biển báo
+Bounding box + lớp biển báo                src/pipeline.py ghép toàn bộ các bước
 ```
 
 ## 3. Cấu trúc thư mục
 
 ```
 .
-├── README.md
-├── predict.py                     <- chạy nhận diện bằng dòng lệnh
-├── requirements.txt
-├── config.yaml
+├── config.yaml                    <- tham số pipeline, mỗi bước một mục
+├── predict.py                     <- nhận diện bằng dòng lệnh
+├── train.py                       <- huấn luyện SVM hai tầng từ ảnh và nhãn YOLO
+├── evaluate.py                    <- mAP@0.5 trên ảnh, so sánh với YOLOv8
+├── app.py                         <- web demo Gradio
 │
-├── src/                           <- module xử lý (import từ notebook)
-│   ├── data_loader.py             #  đọc config, liệt kê ảnh/nhãn
-│   ├── preprocessing.py           #  Task 1: Median Blur + Dynamic CLAHE
-│   ├── segmentation.py            #  HSV mask (dùng trong Task 2 + debug overlay)
-│   ├── task2_union.py             #  Task 2: HSV/MSER/Canny-Hull boxes + NMS union
-│   ├── hough_detection.py         #  Task 3: Hough Circle
-│   ├── polygon_detection.py       #  Task 3: Polygon Approx (tam giác/chữ nhật)
-│   ├── roi_extraction.py          #  Task 4: crop ROI, merge_candidates, apply_nms
-│   ├── feature_extraction.py      #  Task 5: HOG
-│   ├── classifier.py              #  Task 6: train/evaluate/predict SVM 2 tầng
-│   ├── pipeline.py                #  Ghép toàn bộ Task 1->6 thành 1 hàm end-to-end
-│   └── utils.py                   #  IoU, đọc GT box, evaluate_boxes, vẽ ảnh
+├── src/
+│   ├── config.py                  #  đọc / ghi config.yaml, dựng tham số pipeline
+│   ├── data.py                    #  liệt kê ảnh, đọc nhãn YOLO, chia tập, gán nhãn ROI
+│   ├── preprocessing.py           #  Median Blur + Dynamic CLAHE
+│   ├── segmentation.py            #  mask màu HSV
+│   ├── candidates.py              #  vùng ứng viên HSV / MSER / Canny-Hull + NMS
+│   ├── shapes.py                  #  Hough Circle, tam giác, chữ nhật
+│   ├── roi.py                     #  crop / warp ROI, merge_candidates, apply_nms
+│   ├── features.py                #  HOG
+│   ├── classifier.py              #  train / tune / đánh giá / lưu SVM
+│   ├── pipeline.py                #  ghép các bước thành pipeline end-to-end
+│   ├── boxes.py                   #  IoU, chuyển định dạng box, ghép box
+│   ├── metrics.py                 #  recall vùng ứng viên, mAP@0.5
+│   └── visualize.py               #  vẽ box, hình dạng, kết quả nhận diện
 │
 ├── notebooks/
 │   ├── 00_dataset_exploration.ipynb
-│   ├── 01_task1_preprocessing.ipynb
-│   ├── 02_task2_candidate_boxes.ipynb
-│   ├── 03_task3_shape_verification.ipynb
-│   ├── 04_task4_roi.ipynb
-│   ├── 05_task5_hog.ipynb
-│   ├── 06_task6_svm.ipynb
-│   └── run_pipeline.ipynb         <- demo end-to-end + đo thời gian xử lý
+│   ├── 01_preprocessing.ipynb
+│   ├── 02_candidate_detection.ipynb
+│   ├── 03_shape_verification.ipynb
+│   ├── 04_roi_extraction.ipynb
+│   ├── 05_hog_features.ipynb
+│   ├── 06_svm_classifier.ipynb
+│   ├── 07_yolov8_baseline.ipynb   <- fine-tune YOLOv8n trên Colab / Kaggle
+│   └── 08_pipeline_demo.ipynb     <- demo end-to-end và đo thời gian
 │
-├── data/
-│   ├── raw/
-│   │   ├── images/, labels/       <- TẬP MẪU
-│   │   ├── classes.txt, classes_vie.txt
-│   │   └── split_dataset/train_files.txt, test_files.txt
-│   └── interim/
-│       └── qualitative_check_images.json   <- 5 ảnh mẫu cố định dùng xuyên suốt các Task
-│
-├── outputs/
-│   ├── models/svm_binary.joblib, svm_multiclass.joblib   <- KHÔNG có sẵn, xem mục 1
-│   └── figures/                                          <- ảnh minh hoạ đã xuất
-│
-└── test/                          <- ảnh demo cho run_pipeline.ipynb
+├── tests/                         <- unit test (pytest)
+├── data/raw/                      <- 5 ảnh mẫu, nhãn, tên lớp, danh sách chia tập
+└── outputs/models/                <- đặt model tải về ở đây
 ```
 
-`data/processed/` (output trung gian: ảnh Task 1, box JSON Task 2/3, ROI crop Task 4, đặc trưng HOG Task 5) **không có sẵn trong repo** — sẽ tự sinh lại khi chạy các notebook theo đúng thứ tự ở mục 5.
+`data/processed/` (ảnh đã tiền xử lý, box JSON, ROI, đặc trưng HOG) không có trong repo và được sinh lại khi chạy các notebook theo thứ tự ở mục 5.
 
-## 4. Cài đặt môi trường
+## 4. Cài đặt
 
 Yêu cầu Python ≥ 3.10.
 
 ```bash
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
-
 pip install -r requirements.txt
+pytest                          # kiểm tra cài đặt
 ```
 
-## 5. Chạy lại toàn bộ pipeline từ đầu (kể cả train lại model)
+## 5. Huấn luyện lại
 
-Chạy **tuần tự** theo đúng thứ tự dưới đây (mỗi notebook đọc output do notebook
-trước ghi ra `data/processed/` và cập nhật `config.yaml`):
+**Cách nhanh:** đặt toàn bộ ảnh vào `data/raw/images/` và nhãn vào `data/raw/labels/`, rồi chạy `python train.py --workers 8`. Script dùng đúng pipeline lúc suy luận để sinh ROI, gán nhãn theo ground truth, trích HOG và huấn luyện hai tầng SVM.
 
-**0. `00_dataset_exploration.ipynb`**
-- Input: `data/raw/images`
-- Output chính: Thống kê dataset, danh sách ảnh lỗi/trùng
+**Khảo sát lại tham số:** chạy các notebook theo thứ tự. Mỗi notebook đọc output của notebook trước trong `data/processed/` và ghi tham số đã chọn vào mục tương ứng của `config.yaml`.
 
-**1. `01_task1_preprocessing.ipynb`**
-- Input: `data/raw/images`
-- Output chính: `data/processed/task1_preprocessing/images`
+| Notebook | Đầu vào | Đầu ra chính | Mục config |
+|---|---|---|---|
+| `00_dataset_exploration` | `data/raw/images` | thống kê, danh sách ảnh trùng | `dataset` |
+| `01_preprocessing` | `data/raw/images` | `data/processed/preprocessed/images` | `preprocessing` |
+| `02_candidate_detection` | output 01 | `data/processed/candidates/boxes/*.json` | `color_mask`, `candidates` |
+| `03_shape_verification` | output 01 | `data/processed/shapes/merged/*.json` | `shapes` |
+| `04_roi_extraction` | output 02 và 03 | `data/processed/rois/images`, `rois/meta/roi_manifest.json` | `roi` |
+| `05_hog_features` | output 04 | `data/processed/hog_features/X_*.npy`, `y_*.npy` | `hog` |
+| `06_svm_classifier` | output 05 | `outputs/models/svm_*.joblib` | `classifier` |
+| `08_pipeline_demo` | model ở bước 6 hoặc model tải về | demo, thời gian xử lý | |
 
-**2. `02_task2_candidate_boxes.ipynb`**
-- Input: Task 1 output
-- Output chính: `data/processed/task2_union_boxes/boxes/*.json`
-
-**3. `03_task3_shape_verification.ipynb`**
-- Input: Task 1 output
-- Output chính: `data/processed/task3_shape/merged/*.json`
-
-**4. `04_task4_roi.ipynb`**
-- Input: Task 2 + Task 3 output
-- Output chính: `data/processed/task4_roi/images` và `data/processed/task4_roi/meta/roi_manifest.json`
-
-**5. `05_task5_hog.ipynb`**
-- Input: Task 4 output
-- Output chính: `data/processed/task5_hog/X_train.npy`, `y_train.npy`, `X_val.npy`, `y_val.npy`
-
-**6. `06_task6_svm.ipynb`**
-- Input: Task 5 output
-- Output chính: `outputs/models/svm_binary.joblib`, `outputs/models/svm_multiclass.joblib`
-  (bước này tự train lại model, không cần tải model có sẵn nữa)
-
-**7. `run_pipeline.ipynb`**
-- Input: model vừa train ở bước 6 (hoặc model tải về theo mục 1)
-- Output chính: Demo end-to-end, thời gian xử lý trung bình
-
-Mỗi notebook tự phát hiện `PROJECT_ROOT` (đứng từ thư mục `notebooks/` chạy lên 1
-cấp), không cần sửa đường dẫn thủ công.
-
-## 6. Cấu hình (`config.yaml`)
-
-Toàn bộ tham số đã khảo sát và chốt qua các Task được lưu tập trung tại `config.yaml` (Task 1: median kernel, CLAHE; Task 2: HSV set, MSER delta, Canny threshold, NMS IoU; Task 3: Hough param1/param2, polygon eps/tolerance; Task 4: NMS threshold, kích thước ROI tối thiểu; Task 5: HOG params; Task 6/7: C/gamma SVM, ngưỡng confidence 2 tầng). `src/pipeline.py::load_pipeline_config()` đọc trực tiếp từ file này — không có tham số quan trọng nào hard-code rời rạc trong code.
-
-## 7. Model đã train sẵn
-
-- `svm_binary.joblib` — Tầng 1: SVM nhị phân (biển báo / nền).
-- `svm_multiclass.joblib` — Tầng 2: SVM đa lớp (52 lớp biển báo).
-
-Cả 2 file được đăng ở mục Releases của repo (xem link ở mục 1) do dung lượng lớn, không nằm trong thư mục `outputs/models/` của repo. Sau khi tải về và đặt đúng vị trí `outputs/models/`, nạp bằng `src.classifier.load_model(path)`, dùng trực tiếp trong `predict.py` hoặc `run_pipeline.ipynb` mà không cần train lại.
+Mỗi notebook tự xác định thư mục gốc của dự án khi chạy từ `notebooks/`, không cần sửa đường dẫn.

@@ -116,14 +116,14 @@ The notebooks document how each parameter was chosen:
 | Notebook | Stage |
 |---|---|
 | `00_dataset_exploration` | Data analysis, near-duplicate removal |
-| `01_task1_preprocessing` | Preprocessing |
-| `02_task2_candidate_boxes` | Candidate detection |
-| `03_task3_shape_verification` | Shape verification |
-| `04_task4_roi` | ROI extraction and labelling |
-| `05_task5_hog` | HOG feature extraction |
-| `06_task6_svm` | SVM training and threshold tuning |
+| `01_preprocessing` | Preprocessing |
+| `02_candidate_detection` | Candidate detection |
+| `03_shape_verification` | Shape verification |
+| `04_roi_extraction` | ROI extraction and labelling |
+| `05_hog_features` | HOG feature extraction |
+| `06_svm_classifier` | SVM training and threshold tuning |
 | `07_yolov8_baseline` | YOLOv8n fine-tuning (Colab / Kaggle) |
-| `run_pipeline` | End-to-end demo and timing |
+| `08_pipeline_demo` | End-to-end demo and timing |
 
 ## Dataset
 
@@ -138,7 +138,7 @@ VNST Vietnamese traffic sign dataset (Kaggle): 3,216 street images with YOLO-for
 ├── evaluate.py          # image-level mAP evaluation (HOG + SVM and YOLO)
 ├── app.py               # Gradio web demo
 ├── requirements.txt
-├── src/                 # preprocessing, detection, features, classifier, metrics, pipeline
+├── src/                 # one module per pipeline stage, plus config, data, metrics, visualize
 ├── tests/               # unit tests (run in GitHub Actions)
 ├── notebooks/           # experiments and parameter studies, one per stage
 ├── data/raw/            # sample images, labels, class names, split lists
