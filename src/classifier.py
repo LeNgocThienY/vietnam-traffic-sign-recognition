@@ -1,14 +1,24 @@
-# Module huấn luyện và đánh giá SVM multi-class cho phân loại biển báo (Task 7).
-import numpy as np
-from sklearn.svm import SVC
-from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
-from sklearn.metrics import classification_report, confusion_matrix, accuracy_score, f1_score
+"""RBF-SVM training, tuning, evaluation and persistence.
+
+Every model is stored together with its StandardScaler, because SVMs are
+sensitive to feature scale and the same scaling must be applied at inference.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
 import joblib
+import numpy as np
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
 
-def train_svm(X_train, y_train, kernel="rbf", C=1.0, gamma="scale",
-              class_weight="balanced", probability=True, random_state=42):
+def train_svm(X_train: np.ndarray, y_train: np.ndarray, kernel: str = "rbf", C: float = 1.0,
+              gamma: str | float = "scale", class_weight: str | None = "balanced",
+              probability: bool = True, random_state: int = 42) -> tuple[SVC, StandardScaler]:
+    """Standardise the features and fit an SVC. Returns (classifier, scaler)."""
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
 
@@ -25,10 +35,14 @@ def train_svm(X_train, y_train, kernel="rbf", C=1.0, gamma="scale",
     return clf, scaler
 
 
-def tune_svm(X_train, y_train, param_grid=None, scoring="f1_macro",
-             cv=3, n_jobs=-1, class_weight="balanced", probability=True,
-             random_state=42):
+def tune_svm(X_train: np.ndarray, y_train: np.ndarray, param_grid: dict | None = None,
+             scoring: str = "f1_macro", cv: int = 3, n_jobs: int = -1,
+             class_weight: str | None = "balanced", probability: bool = True,
+             random_state: int = 42) -> tuple[SVC, StandardScaler, dict, float]:
+    """Grid-search C and gamma with stratified k-fold CV.
 
+    Returns (best_classifier, scaler, best_params, best_cv_score).
+    """
     if param_grid is None:
         param_grid = {
             "C": [0.5, 1.0, 2.0, 5.0, 10.0],
@@ -38,7 +52,7 @@ def tune_svm(X_train, y_train, param_grid=None, scoring="f1_macro",
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X_train)
 
-    # StratifiedKFold cần mỗi lớp >= n_splits mẫu
+    # StratifiedKFold needs at least n_splits samples in every class
     counts = np.bincount(y_train[y_train >= 0]) if (y_train >= 0).any() else []
     if len(counts) > 0:
         min_class = int(counts[counts > 0].min()) if (counts > 0).any() else 2
@@ -67,7 +81,8 @@ def tune_svm(X_train, y_train, param_grid=None, scoring="f1_macro",
     return gs.best_estimator_, scaler, gs.best_params_, float(gs.best_score_)
 
 
-def evaluate_svm(clf, scaler, X, y):
+def evaluate_svm(clf: SVC, scaler: StandardScaler, X: np.ndarray, y: np.ndarray) -> dict:
+    """Accuracy, macro F1, text report, confusion matrix and predictions."""
     X_scaled = scaler.transform(X)
     y_pred = clf.predict(X_scaled)
 
@@ -80,7 +95,12 @@ def evaluate_svm(clf, scaler, X, y):
     }
 
 
-def predict_proba_safe(clf, scaler, X):
+def predict_proba_safe(clf: SVC, scaler: StandardScaler, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return (labels, confidence), using predict_proba when available.
+
+    Falls back to a sigmoid / softmax of the decision function for models
+    trained without probability estimates.
+    """
     X_scaled = scaler.transform(X)
 
     if hasattr(clf, "predict_proba"):
@@ -90,11 +110,10 @@ def predict_proba_safe(clf, scaler, X):
             labels = clf.classes_[idx]
             conf = proba[np.arange(len(idx)), idx]
             return labels, conf
-        except Exception:
+        except (AttributeError, ValueError, NotImplementedError):
             pass
 
     labels = clf.predict(X_scaled)
-    # Fallback: margin decision function
     if hasattr(clf, "decision_function"):
         df = clf.decision_function(X_scaled)
         if df.ndim == 1:
@@ -107,10 +126,11 @@ def predict_proba_safe(clf, scaler, X):
     return labels, np.ones(len(labels), dtype=float)
 
 
-def save_model(clf, scaler, path):
+def save_model(clf: SVC, scaler: StandardScaler, path: str | Path) -> None:
     joblib.dump({"model": clf, "scaler": scaler}, path, compress=3)
 
 
-def load_model(path):
+def load_model(path: str | Path) -> tuple[SVC, StandardScaler]:
+    """Load a {"model", "scaler"} bundle written by save_model()."""
     data = joblib.load(path)
     return data["model"], data["scaler"]

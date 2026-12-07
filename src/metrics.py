@@ -1,12 +1,64 @@
-"""Detection metrics (Pascal VOC style) shared by the HOG + SVM and YOLO evaluations."""
-from collections import defaultdict
+"""Evaluation metrics.
 
+- evaluate_boxes(): recall / precision of class-agnostic region proposals,
+  used to tune the candidate and shape detectors.
+- evaluate_detections(): Pascal VOC mAP@0.5 of final detections, shared by
+  the HOG + SVM and YOLO evaluations.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Callable, Iterable
+from pathlib import Path
+
+import cv2
 import numpy as np
 
-from src.utils import compute_iou
+from src.boxes import boxes_xywh_to_xyxy, compute_iou, match_boxes
+from src.data import read_label_boxes
 
 
-def average_precision(recall, precision):
+def evaluate_boxes(eval_paths: Iterable[Path], label_dir: Path, box_fn: Callable,
+                   iou_threshold: float = 0.3) -> dict:
+    """Class-agnostic recall / precision of box_fn(image) -> [(x, y, w, h)] over images with labels."""
+    total_matched = total_gt = total_pred = 0
+    n_images_with_gt = 0
+
+    for path in eval_paths:
+        img = cv2.imread(str(path))
+        if img is None:
+            continue
+        gt_boxes = read_label_boxes(Path(label_dir) / f"{path.stem}.txt", img.shape)
+        if not gt_boxes:
+            continue
+        n_images_with_gt += 1
+
+        pred_boxes = boxes_xywh_to_xyxy(box_fn(img))
+        gt_xyxy = [(g["x1"], g["y1"], g["x2"], g["y2"]) for g in gt_boxes]
+        n_matched, n_gt, n_pred = match_boxes(pred_boxes, gt_xyxy, iou_threshold)
+        total_matched += n_matched
+        total_gt += n_gt
+        total_pred += n_pred
+
+    return {
+        "recall": total_matched / total_gt if total_gt else 0.0,
+        "precision": total_matched / total_pred if total_pred else 0.0,
+        "avg_pred": total_pred / n_images_with_gt if n_images_with_gt else 0.0,
+        "n_images": n_images_with_gt,
+    }
+
+
+def print_eval_table(results: dict[str, dict], label_width: int = 22) -> None:
+    """Print evaluate_boxes() results for several configurations side by side."""
+    print(f"{'Configuration':<{label_width}} | {'Recall (IoU>=0.3)':<20} | {'Precision':<12} | "
+          f"{'Boxes/image':<14} | Images with GT")
+    print("-" * (label_width + 75))
+    for label, r in results.items():
+        print(f"{label:<{label_width}} | {r['recall']:<20.4f} | {r['precision']:<12.4f} | "
+              f"{r['avg_pred']:<14.2f} | {r['n_images']}")
+
+
+def average_precision(recall: np.ndarray, precision: np.ndarray) -> float:
     """All-point interpolated AP (area under the monotone precision envelope)."""
     mrec = np.concatenate(([0.0], recall, [1.0]))
     mpre = np.concatenate(([1.0], precision, [0.0]))
@@ -15,7 +67,8 @@ def average_precision(recall, precision):
     return float(np.sum((mrec[idx + 1] - mrec[idx]) * mpre[idx + 1]))
 
 
-def evaluate_detections(predictions, ground_truths, iou_threshold=0.5, score_threshold=0.0):
+def evaluate_detections(predictions: dict, ground_truths: dict, iou_threshold: float = 0.5,
+                        score_threshold: float = 0.0) -> dict:
     """Compute per-class AP, mAP, and overall precision / recall.
 
     predictions:   {image_id: [(class_id, confidence, (x1, y1, x2, y2)), ...]}

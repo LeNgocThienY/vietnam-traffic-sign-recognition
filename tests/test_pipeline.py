@@ -3,10 +3,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.dataset import label_rois, list_images, load_ground_truth, split_images
-from src.feature_extraction import extract_hog_features
-from src.pipeline import load_pipeline_config, process_image_to_rois
-from src.preprocessing import preprocess_task1
+from src.config import load_pipeline_config
+from src.data import label_rois, list_images, load_ground_truth, split_images
+from src.features import extract_hog_features
+from src.pipeline import process_image_to_rois
+from src.preprocessing import preprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "data/raw/images/0589.jpg"
@@ -14,7 +15,7 @@ SAMPLE = ROOT / "data/raw/images/0589.jpg"
 
 def test_preprocessing_keeps_shape():
     img = cv2.imread(str(SAMPLE))
-    out = preprocess_task1(img)
+    out = preprocess(img)
     assert out.shape == img.shape and out.dtype == np.uint8
 
 
@@ -26,8 +27,8 @@ def test_hog_feature_size():
 
 def test_config_loads_and_resolves_model_paths():
     params, _, _ = load_pipeline_config(ROOT)
-    assert Path(params["task6"]["model_bin_path"]).is_absolute()
-    assert tuple(params["task4"]["resize"]) == (64, 64)
+    assert Path(params["classifier"]["model_bin_path"]).is_absolute()
+    assert tuple(params["roi"]["resize"]) == (64, 64)
 
 
 def test_candidate_generation_recalls_ground_truth():
