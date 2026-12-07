@@ -3,3 +3,6 @@
 *.jpg binary
 *.joblib binary
 *.pt binary
+
+# Notebooks are experiment logs with embedded figures; keep them out of the language stats
+*.ipynb linguist-documentation

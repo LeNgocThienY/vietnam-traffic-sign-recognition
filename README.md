@@ -81,12 +81,14 @@ cd vietnam-traffic-sign-recognition
 pip install -r requirements.txt
 ```
 
-Download the pre-trained models from [Releases](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest) and place them in `outputs/models/`:
+Download the pre-trained models from [Release v1.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v1.0) and place them in `outputs/models/`:
 
 | File | Description | Size |
 |---|---|---|
-| `svm_binary.joblib` | Stage 1: sign vs background | 81 MB |
-| `svm_multiclass.joblib` | Stage 2: 52-class classifier | 52 MB |
+| [`svm_binary.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_binary.joblib) | Stage 1: sign vs background | 81 MB |
+| [`svm_multiclass.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_multiclass.joblib) | Stage 2: 52-class classifier | 52 MB |
+
+`app.py` downloads them automatically on first run.
 
 ## Usage
 
