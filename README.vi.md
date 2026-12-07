@@ -12,7 +12,7 @@ Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam bằng
 
 [English](README.md) · **Tiếng Việt**
 
-<img src="docs/images/demo_1.png" alt="Kết quả nhận diện biển báo" width="100%">
+<img src="docs/images/demo_main.jpg" alt="Kết quả nhận diện biển báo" width="100%">
 
 </div>
 
@@ -25,8 +25,6 @@ Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam bằng
 - [Sử dụng](#sử-dụng)
 - [Dữ liệu](#dữ-liệu)
 - [Cấu trúc thư mục](#cấu-trúc-thư-mục)
-- [Tài liệu tham khảo](#tài-liệu-tham-khảo)
-- [Giấy phép](#giấy-phép)
 
 ## Điểm nổi bật
 
@@ -68,10 +66,7 @@ flowchart LR
 | Phân loại biển báo (52 lớp) | 0,891 | 0,802 |
 | **End-to-end** | **0,952** | **0,753** |
 
-<p align="center">
-  <img src="docs/images/demo_2.png" alt="Ví dụ nhận diện" width="100%">
-  <img src="docs/images/demo_3.png" alt="Ví dụ nhận diện" width="100%">
-</p>
+<img src="docs/images/demo_crossing.jpg" alt="Ví dụ nhận diện" width="100%">
 
 ## Cài đặt
 
@@ -148,12 +143,3 @@ Bộ dữ liệu biển báo giao thông Việt Nam VNST (Kaggle): 3.216 ảnh �
 ├── data/raw/            # ảnh mẫu, nhãn, tên lớp, danh sách chia tập
 └── docs/                # hình ảnh và hướng dẫn tiếng Việt
 ```
-
-## Tài liệu tham khảo
-
-- L. Vieira, *Comparing Performance of Preprocessing Techniques for Traffic Sign Recognition Using a HOG-SVM*, 2024.
-- N. Dalal and B. Triggs, *Histograms of Oriented Gradients for Human Detection*, CVPR 2005.
-
-## Giấy phép
-
-Phát hành theo [giấy phép MIT](LICENSE). Bộ dữ liệu tuân theo giấy phép riêng của nó.
