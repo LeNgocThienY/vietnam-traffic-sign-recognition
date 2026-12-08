@@ -56,7 +56,6 @@ Driver-assistance and map systems need to find every traffic sign in a photo and
 | **ONNX Runtime Web** | Runs the model in the browser, so photos stay on the device |
 | **OpenCV, scikit-image** | Classical stages: CLAHE, color masks, MSER, edges, Hough circles, HOG |
 | **scikit-learn** | Two-stage SVM: a linear filter, then an RBF-SVM for the sign type |
-| **Gradio** | Local web app for both detectors |
 | **pytest, ruff, GitHub Actions** | Tests and lint on every push |
 
 ## Results
@@ -108,13 +107,12 @@ Run every command from the repository root.
 |---|---|---|
 | 1. Detect signs | `python -m scripts.predict --image <photo or folder>` | YOLOv8n boxes and sign names in `outputs/predictions/` |
 | 2. Classical pipeline | `python -m scripts.predict --image <photo> --model hog-svm` | Same output from HOG + SVM |
-| 3. Web app | `python -m scripts.app` | Gradio app on http://127.0.0.1:7860 |
-| 4. Train YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) on a Kaggle GPU | `best.pt` and ONNX export |
-| 5. Train HOG + SVM | `python -m scripts.train --workers 8` | `outputs/models/svm_*.joblib`, about 45 minutes on 4 CPU cores |
-| 6. Evaluate both | `python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --workers 4` | `outputs/eval/eval_results.json` |
-| 7. Tests and lint | `pytest -q` · `ruff check .` | 26 tests, ruff |
+| 3. Train YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) on a Kaggle GPU | `best.pt` and ONNX export |
+| 4. Train HOG + SVM | `python -m scripts.train --workers 8` | `outputs/models/svm_*.joblib`, about 45 minutes on 4 CPU cores |
+| 5. Evaluate both | `python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --workers 4` | `outputs/eval/eval_results.json` |
+| 6. Tests and lint | `pytest -q` · `ruff check .` | 26 tests, ruff |
 
-Steps 5 and 6 need the full [VNST dataset](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) in `data/raw/images/` and `data/raw/labels/`. The test photos are listed in `data/raw/split_dataset/test_files.txt`.
+Steps 4 and 5 need the full [VNST dataset](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) in `data/raw/images/` and `data/raw/labels/`. The test photos are listed in `data/raw/split_dataset/test_files.txt`.
 
 <details>
 <summary><b>More options</b></summary>
@@ -151,8 +149,7 @@ vietnam-traffic-sign-recognition/
 ├── scripts/
 │   ├── predict.py             # detects signs in a photo or folder
 │   ├── train.py               # trains the two-stage SVM
-│   ├── evaluate.py            # mAP, precision, recall and time for both models
-│   └── app.py                 # Gradio web app
+│   └── evaluate.py            # mAP, precision, recall and time for both models
 ├── src/
 │   ├── hog_svm/               # classical pipeline, one module per stage
 │   │   ├── preprocessing.py   # median blur and CLAHE

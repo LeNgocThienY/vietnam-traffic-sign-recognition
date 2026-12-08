@@ -56,7 +56,6 @@ Hệ thống hỗ trợ lái xe và bản đồ cần tìm mọi biển báo tro
 | **ONNX Runtime Web** | Chạy mô hình trong trình duyệt, ảnh không rời khỏi máy |
 | **OpenCV, scikit-image** | Các bước cổ điển: CLAHE, mặt nạ màu, MSER, biên cạnh, Hough circle, HOG |
 | **scikit-learn** | SVM 2 tầng: bộ lọc tuyến tính, sau đó RBF-SVM xác định loại biển |
-| **Gradio** | Ứng dụng web chạy cục bộ cho cả hai mô hình |
 | **pytest, ruff, GitHub Actions** | Kiểm thử và lint sau mỗi lần push |
 
 ## Kết quả
@@ -108,13 +107,12 @@ Chạy mọi lệnh từ thư mục gốc của repo.
 |---|---|---|
 | 1. Nhận diện biển báo | `python -m scripts.predict --image <ảnh hoặc thư mục>` | Khung và tên biển của YOLOv8n trong `outputs/predictions/` |
 | 2. Pipeline cổ điển | `python -m scripts.predict --image <ảnh> --model hog-svm` | Kết quả tương tự từ HOG + SVM |
-| 3. Ứng dụng web | `python -m scripts.app` | Ứng dụng Gradio tại http://127.0.0.1:7860 |
-| 4. Huấn luyện YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) trên GPU Kaggle | `best.pt` và bản ONNX |
-| 5. Huấn luyện HOG + SVM | `python -m scripts.train --workers 8` | `outputs/models/svm_*.joblib`, khoảng 45 phút trên 4 nhân CPU |
-| 6. Đánh giá cả hai | `python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --workers 4` | `outputs/eval/eval_results.json` |
-| 7. Kiểm thử và lint | `pytest -q` · `ruff check .` | 26 bài kiểm thử, ruff |
+| 3. Huấn luyện YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) trên GPU Kaggle | `best.pt` và bản ONNX |
+| 4. Huấn luyện HOG + SVM | `python -m scripts.train --workers 8` | `outputs/models/svm_*.joblib`, khoảng 45 phút trên 4 nhân CPU |
+| 5. Đánh giá cả hai | `python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --workers 4` | `outputs/eval/eval_results.json` |
+| 6. Kiểm thử và lint | `pytest -q` · `ruff check .` | 26 bài kiểm thử, ruff |
 
-Bước 5 và 6 cần toàn bộ bộ dữ liệu [VNST](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) trong `data/raw/images/` và `data/raw/labels/`. Danh sách ảnh kiểm tra nằm ở `data/raw/split_dataset/test_files.txt`.
+Bước 4 và 5 cần toàn bộ bộ dữ liệu [VNST](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) trong `data/raw/images/` và `data/raw/labels/`. Danh sách ảnh kiểm tra nằm ở `data/raw/split_dataset/test_files.txt`.
 
 <details>
 <summary><b>Tùy chọn khác</b></summary>
@@ -151,8 +149,7 @@ vietnam-traffic-sign-recognition/
 ├── scripts/
 │   ├── predict.py             # nhận diện biển trên một ảnh hoặc thư mục
 │   ├── train.py               # huấn luyện SVM 2 tầng
-│   ├── evaluate.py            # mAP, precision, recall và thời gian của hai mô hình
-│   └── app.py                 # ứng dụng web Gradio
+│   └── evaluate.py            # mAP, precision, recall và thời gian của hai mô hình
 ├── src/
 │   ├── hog_svm/               # pipeline cổ điển, mỗi bước một module
 │   │   ├── preprocessing.py   # median blur và CLAHE
