@@ -9,10 +9,11 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
+from sklearn.svm import SVC, LinearSVC
 
 
 def train_svm(X_train: np.ndarray, y_train: np.ndarray, kernel: str = "rbf", C: float = 1.0,
@@ -32,6 +33,22 @@ def train_svm(X_train: np.ndarray, y_train: np.ndarray, kernel: str = "rbf", C: 
         random_state=random_state,
     )
     clf.fit(X_train_scaled, y_train)
+    return clf, scaler
+
+
+def train_linear_svm(X_train: np.ndarray, y_train: np.ndarray, C: float = 0.01,
+                     class_weight: str | None = "balanced", random_state: int = 42
+                     ) -> tuple[CalibratedClassifierCV, StandardScaler]:
+    """Linear SVM with sigmoid-calibrated probabilities. Returns (classifier, scaler).
+
+    Scoring is a single dot product per sample, so it stays fast when the
+    pipeline proposes hundreds of regions per image.
+    """
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X_train)
+    svm = LinearSVC(C=C, class_weight=class_weight, dual="auto", max_iter=5000, random_state=random_state)
+    clf = CalibratedClassifierCV(svm, method="sigmoid", cv=3)
+    clf.fit(X_scaled, y_train)
     return clf, scaler
 
 

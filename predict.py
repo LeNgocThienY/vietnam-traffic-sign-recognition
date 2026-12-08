@@ -3,6 +3,7 @@
 Examples:
     python predict.py --image path/to/street.jpg
     python predict.py --image path/to/folder --output results/ --lang en
+    python predict.py --image path/to/street.jpg --model hog-svm
 """
 import argparse
 import json
@@ -28,8 +29,11 @@ MODEL_URL = "https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/re
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Vietnamese traffic sign detection and recognition (HOG + two-stage SVM)."
+        description="Vietnamese traffic sign detection and recognition (YOLOv8n or HOG + SVM)."
     )
+    parser.add_argument("--model", choices=["yolov8n", "hog-svm"], default="yolov8n",
+                        help="Detector to use (default: yolov8n).")
+    parser.add_argument("--conf", type=float, default=0.25, help="YOLOv8n confidence threshold.")
     parser.add_argument("--image", required=True, type=Path,
                         help="An image file or a folder of images.")
     parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "outputs" / "predictions",
@@ -65,6 +69,43 @@ def load_models(params):
     return model_bin, scaler_bin, model_multi, scaler_multi
 
 
+def yolo_detector(conf):
+    """Return a function image_path -> (image_bgr, detections) backed by YOLOv8n."""
+    weights = PROJECT_ROOT / "outputs" / "models" / "yolov8n_vnst.pt"
+    if not weights.exists():
+        sys.exit(f"Missing model file: {weights.name}\n"
+                 f"Download it from {MODEL_URL} and place it in outputs/models/.")
+    from ultralytics import YOLO
+
+    model = YOLO(str(weights))
+
+    def detect(image_path):
+        boxes = model.predict(str(image_path), conf=conf, verbose=False)[0].boxes
+        detections = [
+            {"bounding_box": [int(x1), int(y1), int(x2 - x1), int(y2 - y1)],
+             "predicted_class": int(c), "confidence": float(s)}
+            for (x1, y1, x2, y2), c, s in zip(boxes.xyxy.cpu().numpy(), boxes.cls.cpu().numpy(),
+                                              boxes.conf.cpu().numpy(), strict=True)
+        ]
+        return cv2.imread(str(image_path)), detections
+    return detect
+
+
+def hog_svm_detector():
+    """Return a function image_path -> (image_bgr, detections) backed by the HOG + SVM pipeline."""
+    params, _, _ = load_pipeline_config(PROJECT_ROOT)
+    model_bin, scaler_bin, model_multi, scaler_multi = load_models(params)
+
+    def detect(image_path):
+        enhanced, _, detections = run_pipeline_on_image(
+            image_path, project_root=PROJECT_ROOT, params=params,
+            model_bin=model_bin, scaler_bin=scaler_bin,
+            model_multi=model_multi, scaler_multi=scaler_multi,
+        )
+        return enhanced, detections
+    return detect
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = parse_args()
@@ -72,22 +113,17 @@ def main():
     if not images:
         sys.exit(f"No images found in {args.image}")
 
-    params, _, _ = load_pipeline_config(PROJECT_ROOT)
-    model_bin, scaler_bin, model_multi, scaler_multi = load_models(params)
+    detect = yolo_detector(args.conf) if args.model == "yolov8n" else hog_svm_detector()
     class_names = load_class_names(args.lang)
     args.output.mkdir(parents=True, exist_ok=True)
 
     report = {}
     for image_path in images:
         start = time.perf_counter()
-        enhanced, _, detections = run_pipeline_on_image(
-            image_path, project_root=PROJECT_ROOT,
-            model_bin=model_bin, scaler_bin=scaler_bin,
-            model_multi=model_multi, scaler_multi=scaler_multi,
-        )
+        image_bgr, detections = detect(image_path)
         elapsed = time.perf_counter() - start
 
-        annotated = draw_detections(enhanced, detections, class_names=class_names)
+        annotated = draw_detections(image_bgr, detections, class_names=class_names)
         out_path = args.output / f"{image_path.stem}_pred.jpg"
         cv2.imwrite(str(out_path), annotated)
 

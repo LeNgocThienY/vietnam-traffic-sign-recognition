@@ -28,6 +28,8 @@ data/processed/
 
 # Model đã train (81 MB + 52 MB, tải từ Drive hoặc GitHub Release)
 outputs/models/*.joblib
+outputs/models/*.pt
+outputs/models/*.onnx
 outputs/figures/
 
 # Ảnh demo cá nhân cho run_pipeline.ipynb

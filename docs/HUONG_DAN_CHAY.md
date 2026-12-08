@@ -4,12 +4,12 @@
 
 `config.yaml` đã chứa toàn bộ tham số đã khảo sát. `src/config.py::load_pipeline_config()` đọc file này để chạy pipeline trên ảnh mới với đúng tham số đã chốt.
 
-Model đã huấn luyện (81 MB và 52 MB) không nằm trong repo mà được đăng ở mục Releases:
+Model đã huấn luyện không nằm trong repo mà được đăng ở mục Releases:
 
 > https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest
 
-1. Tải `svm_binary.joblib` và `svm_multiclass.joblib`, đặt vào `outputs/models/`.
-2. Chạy `python predict.py --image duong/dan/anh.jpg` (hoặc truyền cả thư mục). Ảnh kết quả và `detections.json` được lưu vào `outputs/predictions/`.
+1. Tải `yolov8n_vnst.pt`, `svm_binary.joblib` và `svm_multiclass.joblib`, đặt vào `outputs/models/`.
+2. Chạy `python predict.py --image duong/dan/anh.jpg` (hoặc truyền cả thư mục). Mặc định dùng YOLOv8n; thêm `--model hog-svm` để chạy pipeline cổ điển. Ảnh kết quả và `detections.json` được lưu vào `outputs/predictions/`.
 3. Hoặc chạy `python app.py` để mở web demo, hay mở `notebooks/08_pipeline_demo.ipynb` để xem kết quả từng bước và thời gian xử lý.
 
 ## 2. Kiến trúc pipeline
@@ -33,7 +33,7 @@ Trích xuất ROI      src/roi.py             Gộp hai nguồn, NMS, lọc kíc
 Đặc trưng HOG       src/features.py        9 hướng, cell 8×8, block 2×2 (1.764 chiều)
   │
   ▼
-Phân loại           src/classifier.py      SVM nhị phân (biển / nền) → SVM đa lớp (52 lớp)
+Phân loại           src/classifier.py      SVM tuyến tính (biển / nền) → SVM RBF (52 lớp + nền)
   │
   ▼
 Bounding box + lớp biển báo                src/pipeline.py ghép toàn bộ các bước
@@ -95,9 +95,9 @@ pytest                          # kiểm tra cài đặt
 
 ## 5. Huấn luyện lại
 
-**Cách nhanh:** đặt toàn bộ ảnh vào `data/raw/images/` và nhãn vào `data/raw/labels/`, rồi chạy `python train.py --workers 8`. Script dùng đúng pipeline lúc suy luận để sinh ROI, gán nhãn theo ground truth, trích HOG và huấn luyện hai tầng SVM.
+**Cách nhanh:** đặt toàn bộ ảnh vào `data/raw/images/` và nhãn vào `data/raw/labels/`, rồi chạy `python train.py --workers 8`. Script dùng đúng pipeline lúc suy luận để sinh ROI, gán nhãn theo ground truth, tăng cường dữ liệu cho các ROI biển báo (xoay, phối cảnh, lệch khung, độ sáng), trích HOG và huấn luyện hai tầng SVM. Thêm `--cache data/processed/features.npz` để lưu đặc trưng và bỏ qua bước trích xuất ở lần chạy sau.
 
-**Khảo sát lại tham số:** chạy các notebook theo thứ tự. Mỗi notebook đọc output của notebook trước trong `data/processed/` và ghi tham số đã chọn vào mục tương ứng của `config.yaml`.
+**Khảo sát lại tham số:** chạy các notebook theo thứ tự. Mỗi notebook đọc output của notebook trước trong `data/processed/` và ghi tham số đã chọn vào mục tương ứng của `config.yaml`. Lưu ý: một số giá trị hiện tại trong `config.yaml` (kích thước vùng tối thiểu, ngưỡng NMS, ngưỡng tin cậy) được chọn lại sau phân tích lỗi trong README, nên chạy lại notebook 02, 04 hoặc 06 có thể ghi đè chúng.
 
 | Notebook | Đầu vào | Đầu ra chính | Mục config |
 |---|---|---|---|

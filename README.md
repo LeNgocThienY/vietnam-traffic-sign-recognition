@@ -2,9 +2,10 @@
 
 # Vietnam Traffic Sign Recognition
 
-Detection and classification of 52 Vietnamese traffic sign classes with classical computer vision and a two-stage HOG + SVM classifier, benchmarked against a fine-tuned YOLOv8n.
+Detection and classification of 52 Vietnamese traffic sign classes. A fine-tuned YOLOv8n is the main detector; a classical HOG + SVM pipeline built from scratch is the baseline, improved through error analysis.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-111F68)](https://docs.ultralytics.com/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -12,15 +13,16 @@ Detection and classification of 52 Vietnamese traffic sign classes with classica
 
 **English** · [Tiếng Việt](README.vi.md)
 
-<img src="docs/images/demo_main.jpg" alt="Detected traffic signs" width="100%">
+<img src="docs/images/demo_main.jpg" alt="Traffic signs detected by YOLOv8n" width="100%">
 
 </div>
 
 ## Table of Contents
 
 - [Highlights](#highlights)
-- [Method](#method)
 - [Results](#results)
+- [Improving the classical baseline](#improving-the-classical-baseline)
+- [Method](#method)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Dataset](#dataset)
@@ -28,13 +30,44 @@ Detection and classification of 52 Vietnamese traffic sign classes with classica
 
 ## Highlights
 
-- **No deep learning:** every stage is built from interpretable image processing and classical ML.
-- **52 sign classes** with Vietnamese and English names.
-- **Benchmarked against YOLOv8n** on the same images and metric, with an error analysis of where the classical pipeline loses accuracy.
-- **One-line inference** on a single image or a whole folder via `predict.py`.
-- **Config-driven:** all tuned parameters live in a single `config.yaml`.
+- **Fast and light detector:** YOLOv8n reaches 0.958 mAP@0.5 on 639 held-out images, runs in about 0.03 s per image on a CPU and weighs 6.3 MB.
+- **Classical baseline from scratch:** preprocessing, colour / MSER / edge proposals, shape checks, HOG features and an SVM cascade, all in `src/`.
+- **Same yardstick for both:** one script (`evaluate.py`) scores both detectors with mAP@0.5 on the same images.
+- **Error analysis that changed the model:** measuring where the baseline lost signs raised its mAP from 0.489 to 0.567 and made it 4.6× faster.
+- **52 sign classes** with Vietnamese and English names, one-line inference and a Gradio web demo.
+
+## Results
+
+Validation set: 639 images with 1,645 signs, never used for training or for choosing thresholds. mAP@0.5 follows Pascal VOC and uses every detection; precision and recall are measured at each model's operating point (confidence 0.25 for YOLOv8n, thresholds in `config.yaml` for HOG + SVM). CPU time is a single process on a 4 vCPU machine.
+
+| Model | mAP@0.5 | Precision | Recall | CPU time / image | Model size |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **YOLOv8n, fine-tuned** | **0.958** | **0.930** | **0.942** | **0.03 s** | **6.3 MB** |
+| HOG + SVM, improved | 0.567 | 0.704 | 0.500 | 2.2 s | 183 MB |
+| HOG + SVM, initial | 0.489 | 0.558 | 0.581 | 10.0 s | 133 MB |
+
+Per-class AP for every model is in [`outputs/eval_results.json`](outputs/eval_results.json).
+
+<img src="docs/images/compare.jpg" alt="YOLOv8n and HOG + SVM on the same image" width="100%">
+
+## Improving the classical baseline
+
+The analysis below comes from the initial pipeline's validation results. The new parameter values and thresholds were then chosen on training images only.
+
+| What the analysis showed | Change | Effect on validation |
+|---|---|---|
+| 31% of signs never got a candidate region. Almost half of the misses (234 of 505) were smaller than 20 px; tilted signs accounted for only 31. | Lower the minimum region size in every proposal method and suppress fewer overlapping proposals. | Candidate recall 69.3% → 80.4% |
+| 86% of the time went to scoring about 360 regions per image with an RBF-SVM. | A linear SVM (82 KB) filters regions first; the RBF-SVM only sees the survivors. | 10.0 s → 2.2 s per image, even with about 750 regions |
+| The linear filter lets more background through. | Stage 2 also learns a background class from the regions the filter wrongly accepts. | Precision 0.558 → 0.704 |
+| Signs seen at an angle or inside an off-centre box are classified poorly. | Each training sign gets two augmented copies: rotation up to 12°, perspective tilt, box jitter, brightness. | Stage 2 macro F1 on cropped regions 0.80 → 0.86 |
+
+The remaining gap to YOLOv8n is structural. Hand-designed HOG features still miss small and blue signs (AP 0.72 for prohibitory, 0.50 for warning and 0.33 for mandatory signs, against at least 0.93 for YOLOv8n), and the RBF-SVM grows with its support vectors (183 MB). A detector that learns its own features is both more accurate and far smaller.
 
 ## Method
+
+**YOLOv8n.** Fine-tuned from COCO-pretrained weights for 50 epochs at 640 px in `notebooks/07_yolov8_baseline.ipynb` (Colab or Kaggle GPU).
+
+**HOG + SVM pipeline.**
 
 ```mermaid
 flowchart LR
@@ -43,8 +76,8 @@ flowchart LR
     B --> D[Shape verification]
     C & D --> E[ROI extraction]
     E --> F[HOG features]
-    F --> G[SVM 1: sign / background]
-    G --> H[SVM 2: 52 classes]
+    F --> G[Linear SVM: sign / background]
+    G --> H[RBF-SVM: 52 classes + background]
 ```
 
 | Stage | Technique |
@@ -54,39 +87,7 @@ flowchart LR
 | Shape verification | Hough circles, polygon approximation (triangles, rectangles) |
 | ROI extraction | Size and aspect-ratio filtering, resize to 64×64 |
 | Features | HOG: 9 orientations, 8×8 px cells, 2×2 blocks (1,764-dim) |
-| Classification | Binary RBF-SVM (sign vs background) → multi-class RBF-SVM (52 classes) |
-
-## Results
-
-### Detection benchmark
-
-The pipeline and a fine-tuned YOLOv8n are scored by the same script (`evaluate.py`) on the same 639 validation images containing 1,645 signs. The metric is Pascal VOC mAP@0.5 on whole images. Timing is CPU only on a 4 vCPU machine.
-
-| Model | mAP@0.5 | Precision | Recall | CPU time / image | Model size |
-|---|:---:|:---:|:---:|:---:|:---:|
-| HOG + SVM (this pipeline) | 0.489 | 0.558 | 0.581 | ~10 s | 133 MB |
-| YOLOv8n, fine-tuned | **0.958** | **0.930** | **0.942** | **0.05 s** | **6.3 MB** |
-
-Precision and recall use each model's default thresholds (confidence 0.25 for YOLOv8n). Per-class AP for both models is in [`outputs/eval_results.json`](outputs/eval_results.json).
-
-### Error analysis
-
-- **Candidate proposals cap recall.** Only 69.3% of the signs are covered by a candidate region (IoU ≥ 0.5), so the classifier never sees the rest. That bound is reached even though the proposal stage already returns about 360 regions per image. Of the signs that are proposed, 84% end up correctly detected.
-- **Accuracy depends on the sign family.** Mean AP is 0.61 for prohibitory signs (P.\*, 22 classes), 0.40 for warning signs (W.\*, 18 classes) and 0.29 for mandatory signs (R.\*, 4 classes).
-- **Rare classes fail.** The 5 classes with AP 0 have only 1 to 5 validation instances each. On the 23 classes with at least 20 instances, mean AP is 0.57 (YOLOv8n: 0.96).
-- **Speed.** About 86% of the run time (~9 s per image) goes to scoring around 360 regions with two RBF-SVMs; preprocessing and proposals take ~1.5 s.
-
-### Classifier on candidate regions
-
-Measured in `06_svm_classifier` on cropped candidate regions rather than whole images. Most regions are background, so these figures are higher than the detection metrics above.
-
-| Stage | Accuracy | Macro F1 |
-|---|:---:|:---:|
-| Sign vs background | 0.968 | 0.955 |
-| Sign classification (52 classes) | 0.891 | 0.802 |
-| Both stages | 0.952 | 0.753 |
-
-<img src="docs/images/demo_crossing.jpg" alt="Detection example" width="100%">
+| Classification | Calibrated linear SVM filter → RBF-SVM over 52 classes and background |
 
 ## Installation
 
@@ -96,13 +97,13 @@ cd vietnam-traffic-sign-recognition
 pip install -r requirements.txt
 ```
 
-Download the pre-trained models from [Release v1.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v1.0) and place them in `outputs/models/`:
+Download the trained models from [Release v2.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v2.0) and place them in `outputs/models/`:
 
 | File | Description | Size |
 |---|---|---|
-| [`svm_binary.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_binary.joblib) | Stage 1: sign vs background | 81 MB |
-| [`svm_multiclass.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/svm_multiclass.joblib) | Stage 2: 52-class classifier | 52 MB |
-| [`yolov8n_vnst.pt`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v1.0/yolov8n_vnst.pt) | YOLOv8n baseline (optional, for comparison) | 6.3 MB |
+| [`yolov8n_vnst.pt`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v2.0/yolov8n_vnst.pt) | YOLOv8n detector (default) | 6.3 MB |
+| [`svm_binary.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v2.0/svm_binary.joblib) | HOG + SVM stage 1: linear filter | 0.1 MB |
+| [`svm_multiclass.joblib`](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/download/v2.0/svm_multiclass.joblib) | HOG + SVM stage 2: 52 classes + background | 182 MB |
 
 `app.py` downloads these files automatically on first run.
 
@@ -111,9 +112,10 @@ Download the pre-trained models from [Release v1.0](https://github.com/LeNgocThi
 **Inference**
 
 ```bash
-python predict.py --image path/to/image.jpg      # single image
+python predict.py --image path/to/image.jpg      # single image, YOLOv8n
 python predict.py --image path/to/folder         # all images in a folder
-python predict.py --image path/to/image.jpg --lang en   # English class names
+python predict.py --image path/to/image.jpg --model hog-svm   # classical pipeline
+python predict.py --image path/to/image.jpg --lang en         # English class names
 ```
 
 Annotated images and `detections.json` (class, confidence, bounding box) are written to `outputs/predictions/`.
@@ -123,20 +125,17 @@ Annotated images and `detections.json` (class, confidence, bounding box) are wri
 Place the dataset in `data/raw/images/` and `data/raw/labels/`, then:
 
 ```bash
-# Retrain both SVM stages
+# Retrain the HOG + SVM cascade (YOLOv8n: notebooks/07_yolov8_baseline.ipynb)
 python train.py --workers 8
 
-# mAP@0.5, precision, recall and latency on the validation images
-python evaluate.py
-
-# Same metrics for a YOLOv8 model, for comparison
+# mAP@0.5, precision, recall and latency of both detectors on the validation images
 python evaluate.py --yolo outputs/models/yolov8n_vnst.pt
 
 # Local web demo (Gradio)
 python app.py
 ```
 
-The notebooks document how each parameter was chosen:
+The notebooks document how each stage of the classical pipeline was designed:
 
 | Notebook | Stage |
 |---|---|
@@ -157,10 +156,10 @@ VNST Vietnamese traffic sign dataset (Kaggle): 3,216 street images with YOLO-for
 ## Project Structure
 
 ```
-├── config.yaml          # pipeline parameters
-├── predict.py           # command-line inference
-├── train.py             # train the two-stage SVM
-├── evaluate.py          # image-level mAP evaluation (HOG + SVM and YOLO)
+├── config.yaml          # HOG + SVM pipeline parameters
+├── predict.py           # command-line inference (YOLOv8n or HOG + SVM)
+├── train.py             # train the HOG + SVM cascade
+├── evaluate.py          # image-level mAP evaluation of both detectors
 ├── app.py               # Gradio web demo
 ├── requirements.txt
 ├── src/                 # one module per pipeline stage, plus config, data, metrics, visualize

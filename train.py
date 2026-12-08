@@ -3,8 +3,13 @@
 Runs the same candidate-generation pipeline used at inference time (preprocessing,
 HSV / MSER / Canny proposals, shape verification, NMS), labels each ROI against the
 ground truth, extracts HOG features and trains:
-  - stage 1: binary SVM (sign vs background)
-  - stage 2: multi-class SVM (sign type), trained on sign ROIs only
+  - stage 1: binary SVM (sign vs background), linear by default so that scoring
+    hundreds of regions per image stays fast
+  - stage 2: multi-class RBF-SVM (sign type plus a background class learned from
+    the regions stage 1 wrongly accepts)
+
+Each sign ROI is also augmented with random rotation, perspective tilt, box
+jitter and brightness changes, so the classifier sees signs at an angle.
 
 Example:
     python train.py --images data/raw/images --labels data/raw/labels --workers 8
@@ -15,6 +20,7 @@ import logging
 import random
 import sys
 import time
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -24,7 +30,7 @@ import numpy as np
 PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.classifier import evaluate_svm, save_model, train_svm  # noqa: E402
+from src.classifier import evaluate_svm, save_model, train_linear_svm, train_svm  # noqa: E402
 from src.config import load_config, load_pipeline_config  # noqa: E402
 from src.data import label_rois, list_images, load_ground_truth, read_split, split_images  # noqa: E402
 from src.features import extract_hog_features  # noqa: E402
@@ -41,22 +47,52 @@ def parse_args():
                    help="Images listed here are held out for validation.")
     p.add_argument("--output", type=Path, default=PROJECT_ROOT / "outputs/models")
     p.add_argument("--iou", type=float, default=0.5, help="IoU for a ROI to count as a sign.")
-    p.add_argument("--neg-per-pos", type=int, default=3,
+    p.add_argument("--neg-per-pos", type=int, default=8,
                    help="Background ROIs kept per sign ROI in each image.")
+    p.add_argument("--augment", type=int, default=2, help="Augmented copies of each sign ROI.")
+    p.add_argument("--hard-negatives", type=int, default=10000,
+                   help="Background ROIs that stage 1 mistakes for signs, added to stage 2 as a "
+                        "background class (0 disables).")
+    p.add_argument("--cache", type=Path, default=None,
+                   help="Save extracted features here and reuse them on the next run.")
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--limit", type=int, default=None, help="Use only the first N images (quick test).")
     p.add_argument("--seed", type=int, default=42)
     return p.parse_args()
 
 
+def augment_roi(image: np.ndarray, box, size: tuple[int, int], rng: np.random.Generator) -> np.ndarray:
+    """Warp a jittered, rotated and tilted version of box onto a size patch.
+
+    The four corners of the box are moved independently (up to 12% of its size)
+    and rotated by up to 12 degrees, which mimics signs seen at an angle and
+    proposals that are slightly off. Brightness and contrast are also varied.
+    """
+    x, y, w, h = box
+    corners = np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
+    corners += rng.uniform(-0.12, 0.12, size=(4, 2)).astype(np.float32) * [w, h]
+    angle = np.deg2rad(rng.uniform(-12, 12))
+    center = corners.mean(axis=0)
+    rot = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]], dtype=np.float32)
+    corners = (corners - center) @ rot.T + center
+    dst = np.array([[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]], dtype=np.float32)
+    patch = cv2.warpPerspective(image, cv2.getPerspectiveTransform(corners, dst), size,
+                                flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    return cv2.convertScaleAbs(patch, alpha=rng.uniform(0.75, 1.25), beta=rng.uniform(-20, 20))
+
+
 def extract_image_samples(job):
-    """Return (features, labels) for one image: all sign ROIs plus a capped number of background ROIs."""
-    image_path, label_dir, params, iou, neg_per_pos, seed = job
+    """Return (features, labels, augmented) for one image.
+
+    Keeps all sign ROIs, their augmented copies and a capped number of
+    background ROIs. augmented is True for the synthetic copies.
+    """
+    image_path, label_dir, params, iou, neg_per_pos, augment, seed = job
     image = cv2.imread(str(image_path))
     if image is None:
-        return np.empty((0,)), np.empty((0,), dtype=int)
+        return np.empty((0,)), np.empty((0,), dtype=int), np.empty((0,), dtype=bool)
 
-    _, _, _, rois, _ = process_image_to_rois(image, params)
+    enhanced, _, _, rois, _ = process_image_to_rois(image, params)
     ground_truth = load_ground_truth(Path(label_dir) / f"{image_path.stem}.txt", image.shape)
     labelled = label_rois(rois, ground_truth, iou_threshold=iou)
 
@@ -67,24 +103,40 @@ def extract_image_samples(job):
 
     resize_to = tuple(params["roi"]["resize"])
     hog_params = params["hog"]["hog_params"]
-    feats, labels = [], []
+    rng = np.random.default_rng(zlib.crc32(f"{seed}-{image_path.stem}".encode()))
+    feats, labels, synthetic = [], [], []
     for roi, cls in kept:
-        feat, _ = extract_hog_features(roi["crop"], resize_to=resize_to, **hog_params)
-        feats.append(feat)
-        labels.append(cls)
-    return np.array(feats), np.array(labels, dtype=int)
+        patches = [roi["crop"]]
+        if cls != -1:
+            patches += [augment_roi(enhanced, roi["bounding_box"], resize_to, rng) for _ in range(augment)]
+        for i, patch in enumerate(patches):
+            feats.append(extract_hog_features(patch, resize_to=resize_to, visualize=False, **hog_params)[0])
+            labels.append(cls)
+            synthetic.append(i > 0)
+    return np.array(feats, dtype=np.float32), np.array(labels, dtype=int), np.array(synthetic, dtype=bool)
 
 
-def build_features(image_paths, args, params):
-    jobs = [(p, args.labels, params, args.iou, args.neg_per_pos, args.seed) for p in image_paths]
+def build_features(image_paths, args, params, augment):
+    jobs = [(p, args.labels, params, args.iou, args.neg_per_pos, augment, args.seed) for p in image_paths]
     if args.workers > 1:
         with ProcessPoolExecutor(args.workers) as pool:
             results = list(pool.map(extract_image_samples, jobs, chunksize=4))
     else:
         results = [extract_image_samples(j) for j in jobs]
-    X = [x for x, _ in results if len(x)]
-    y = [y for x, y in results if len(x)]
-    return np.vstack(X), np.concatenate(y)
+    results = [r for r in results if len(r[0])]
+    return tuple(np.concatenate([r[i] for r in results]) for i in range(3))
+
+
+def cached_features(path, build):
+    """Load features from path if it exists, otherwise build and save them."""
+    if path is not None and path.exists():
+        data = np.load(path)
+        return data["X"], data["y"], data["synthetic"]
+    X, y, synthetic = build()
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, X=X, y=y, synthetic=synthetic)
+    return X, y, synthetic
 
 
 def main():
@@ -98,17 +150,44 @@ def main():
     log.info("Images: %d train, %d validation", len(train_paths), len(val_paths))
 
     start = time.time()
-    X_train, y_train = build_features(train_paths, args, params)
-    X_val, y_val = build_features(val_paths, args, params) if val_paths else (None, None)
-    log.info("ROIs: %d train (%d signs), %d validation [%.0fs]", len(y_train), (y_train != -1).sum(),
-             0 if y_val is None else len(y_val), time.time() - start)
+    cache = args.cache
+    X_train, y_train, _ = cached_features(
+        cache and cache.with_name(f"{cache.stem}_train.npz"),
+        lambda: build_features(train_paths, args, params, args.augment))
+    X_val, y_val = None, None
+    if val_paths:
+        X_val, y_val, _ = cached_features(
+            cache and cache.with_name(f"{cache.stem}_val.npz"),
+            lambda: build_features(val_paths, args, params, 0))
+    log.info("ROIs: %d train (%d signs incl. augmented), %d validation [%.0fs]", len(y_train),
+             (y_train != -1).sum(), 0 if y_val is None else len(y_val), time.time() - start)
 
-    common = dict(kernel=svm_cfg["kernel"], class_weight=svm_cfg["class_weight"], probability=True)
-    clf_bin, scaler_bin = train_svm(X_train, (y_train != -1).astype(int),
-                                    C=svm_cfg["C_bin"], gamma=svm_cfg["gamma_bin"], **common)
+    start = time.time()
+    if svm_cfg.get("stage1", "linear") == "linear":
+        clf_bin, scaler_bin = train_linear_svm(X_train, (y_train != -1).astype(int),
+                                               C=svm_cfg.get("C_linear", 0.01),
+                                               class_weight=svm_cfg["class_weight"])
+    else:
+        clf_bin, scaler_bin = train_svm(X_train, (y_train != -1).astype(int), kernel="rbf",
+                                        C=svm_cfg["C_bin"], gamma=svm_cfg["gamma_bin"],
+                                        class_weight=svm_cfg["class_weight"], probability=True)
+    log.info("Stage 1 trained [%.0fs]", time.time() - start)
+    start = time.time()
+    # Stage 2 also learns a background class from the regions stage 1 lets through,
+    # so it can reject them (a cascade: cheap linear filter, then RBF verification).
     sign = y_train != -1
-    clf_multi, scaler_multi = train_svm(X_train[sign], y_train[sign],
-                                        C=svm_cfg["C_multi"], gamma=svm_cfg["gamma_multi"], **common)
+    keep = sign.copy()
+    if args.hard_negatives > 0:
+        neg_idx = np.where(~sign)[0]
+        p_sign = clf_bin.predict_proba(scaler_bin.transform(X_train[neg_idx]))[:, 1]
+        hard = neg_idx[p_sign >= 0.5]
+        hard = np.random.default_rng(args.seed).permutation(hard)[: args.hard_negatives]
+        keep[hard] = True
+        log.info("Stage 2: %d sign ROIs + %d hard negatives", sign.sum(), len(hard))
+    clf_multi, scaler_multi = train_svm(X_train[keep], y_train[keep], kernel=svm_cfg["kernel"],
+                                        C=svm_cfg["C_multi"], gamma=svm_cfg["gamma_multi"],
+                                        class_weight=svm_cfg["class_weight"], probability=True)
+    log.info("Stage 2 trained [%.0fs]", time.time() - start)
 
     args.output.mkdir(parents=True, exist_ok=True)
     save_model(clf_bin, scaler_bin, args.output / "svm_binary.joblib")

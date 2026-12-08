@@ -105,17 +105,22 @@ def merge_boxes_nms(box_lists: list[list[BoxXYWH]], iou_thresh: float = 0.4) -> 
 def propose_candidates(img_bgr: np.ndarray, hsv_set: int = 1, mser_delta: int = 5,
                        canny_low: int = 50, canny_high: int = 150, iou_thresh: float = 0.4,
                        hsv_ar_range: tuple[float, float] = (0.4, 2.5), hsv_min_extent: float = 0.25,
-                       mser_ar_range: tuple[float, float] = (0.6, 1.6), mser_min_extent: float = 0.2
+                       mser_ar_range: tuple[float, float] = (0.6, 1.6), mser_min_extent: float = 0.2,
+                       hsv_min_area: int = 300, mser_min_wh: int = 15, edge_min_area: int = 300
                        ) -> tuple[list[BoxXYWH], dict[str, list[BoxXYWH]]]:
     """Run the three proposal methods and merge them.
+
+    The minimum sizes decide how small a sign can be and still get a candidate.
 
     Returns (merged_boxes, {"hsv": ..., "mser": ..., "edge_hull": ...}).
     """
     gray_blur = cv2.GaussianBlur(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY), (5, 5), 1.0)
 
-    b_hsv = hsv_boxes(img_bgr, set_number=hsv_set, ar_range=hsv_ar_range, min_extent=hsv_min_extent)
-    b_mser = mser_boxes(gray_blur, delta=mser_delta, ar_range=mser_ar_range, min_extent=mser_min_extent)
-    b_edge = edge_shape_boxes_hull(gray_blur, low=canny_low, high=canny_high)
+    b_hsv = hsv_boxes(img_bgr, set_number=hsv_set, min_area=hsv_min_area, ar_range=hsv_ar_range,
+                      min_extent=hsv_min_extent)
+    b_mser = mser_boxes(gray_blur, delta=mser_delta, ar_range=mser_ar_range, min_wh=mser_min_wh,
+                        min_extent=mser_min_extent)
+    b_edge = edge_shape_boxes_hull(gray_blur, low=canny_low, high=canny_high, min_area=edge_min_area)
 
     merged = merge_boxes_nms([b_hsv, b_mser, b_edge], iou_thresh=iou_thresh)
     return merged, {"hsv": b_hsv, "mser": b_mser, "edge_hull": b_edge}

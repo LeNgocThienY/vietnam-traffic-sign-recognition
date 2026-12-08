@@ -23,8 +23,8 @@ MODEL_FILES = {
     "svm_multiclass": "svm_multiclass.joblib",
     "yolo": "yolov8n_vnst.pt",
 }
-HOG_SVM = "HOG + SVM (classical)"
 YOLO = "YOLOv8n (deep learning)"
+HOG_SVM = "HOG + SVM (classical baseline)"
 
 
 def ensure_model(filename):
@@ -59,7 +59,7 @@ if yolo_path:
 
     YOLO_MODEL = ultralytics.YOLO(str(yolo_path))
 
-AVAILABLE = [name for name, ok in [(HOG_SVM, SVM_MODELS), (YOLO, YOLO_MODEL)] if ok is not None]
+AVAILABLE = [name for name, ok in [(YOLO, YOLO_MODEL), (HOG_SVM, SVM_MODELS)] if ok is not None]
 
 
 def run_hog_svm(image_path):
@@ -113,7 +113,7 @@ with gr.Blocks(title="Vietnam Traffic Sign Recognition", theme=gr.themes.Soft())
     gr.Markdown(
         "# 🚦 Vietnam Traffic Sign Recognition\n"
         "Detect and classify 52 Vietnamese traffic sign classes. "
-        "Compare a classical **HOG + SVM** pipeline with a **YOLOv8n** detector. "
+        "Compare a **YOLOv8n** detector with a classical **HOG + SVM** baseline. "
         "[Source code](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition)"
     )
     with gr.Row():
