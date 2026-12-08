@@ -1,5 +1,3 @@
-<div align="center">
-
 # Nhận diện biển báo giao thông Việt Nam
 
 Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam: mô hình YOLOv8n đã fine-tune, so sánh với pipeline HOG + SVM cổ điển tự xây dựng.
@@ -9,13 +7,14 @@ Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam: mô h
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 [![tests](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml/badge.svg)](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml)
+[![Live demo](https://img.shields.io/badge/Live%20demo-Hugging%20Face-FFD21E)](https://huggingface.co/spaces/Lyntxxx/vietnam-traffic-sign-recognition)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 [English](README.md) · **Tiếng Việt**
 
-<img src="docs/images/demo_main.jpg" alt="Biển báo được YOLOv8n nhận diện" width="100%">
+**Demo trực tuyến:** [huggingface.co/spaces/Lyntxxx/vietnam-traffic-sign-recognition](https://huggingface.co/spaces/Lyntxxx/vietnam-traffic-sign-recognition) (YOLOv8n chạy ngay trên trình duyệt, không cần cài đặt)
 
-</div>
+![Biển báo được YOLOv8n nhận diện](docs/images/demo_main.jpg)
 
 ## Kết quả
 
