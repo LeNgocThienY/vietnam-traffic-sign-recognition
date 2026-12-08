@@ -97,7 +97,7 @@ pytest                          # kiểm tra cài đặt
 
 **Cách nhanh:** đặt toàn bộ ảnh vào `data/raw/images/` và nhãn vào `data/raw/labels/`, rồi chạy `python train.py --workers 8`. Script dùng đúng pipeline lúc suy luận để sinh ROI, gán nhãn theo ground truth, tăng cường dữ liệu cho các ROI biển báo (xoay, phối cảnh, lệch khung, độ sáng), trích HOG và huấn luyện hai tầng SVM. Thêm `--cache data/processed/features.npz` để lưu đặc trưng và bỏ qua bước trích xuất ở lần chạy sau.
 
-**Khảo sát lại tham số:** chạy các notebook theo thứ tự. Mỗi notebook đọc output của notebook trước trong `data/processed/` và ghi tham số đã chọn vào mục tương ứng của `config.yaml`. Lưu ý: một số giá trị hiện tại trong `config.yaml` (kích thước vùng tối thiểu, ngưỡng NMS, ngưỡng tin cậy) được chọn lại sau phân tích lỗi trong README, nên chạy lại notebook 02, 04 hoặc 06 có thể ghi đè chúng.
+**Khảo sát lại tham số:** chạy các notebook theo thứ tự. Mỗi notebook đọc output của notebook trước trong `data/processed/` và ghi tham số đã chọn vào mục tương ứng của `config.yaml`. Lưu ý: một số giá trị hiện tại trong `config.yaml` (kích thước vùng tối thiểu, ngưỡng NMS, ngưỡng tin cậy) được chọn lại bằng `train.py` sau khi khảo sát, nên chạy lại notebook 02, 04 hoặc 06 có thể ghi đè chúng.
 
 | Notebook | Đầu vào | Đầu ra chính | Mục config |
 |---|---|---|---|

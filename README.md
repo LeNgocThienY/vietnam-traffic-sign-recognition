@@ -2,7 +2,7 @@
 
 # Vietnam Traffic Sign Recognition
 
-Detection and classification of 52 Vietnamese traffic sign classes. A fine-tuned YOLOv8n is the main detector; a classical HOG + SVM pipeline built from scratch is the baseline, improved through error analysis.
+Detection and classification of 52 Vietnamese traffic sign classes. A fine-tuned YOLOv8n is the main detector; a classical HOG + SVM pipeline built from scratch is the baseline.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-111F68)](https://docs.ultralytics.com/)
@@ -21,7 +21,7 @@ Detection and classification of 52 Vietnamese traffic sign classes. A fine-tuned
 
 - [Highlights](#highlights)
 - [Results](#results)
-- [Improving the classical baseline](#improving-the-classical-baseline)
+- [Error analysis](#error-analysis)
 - [Method](#method)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -33,7 +33,7 @@ Detection and classification of 52 Vietnamese traffic sign classes. A fine-tuned
 - **Fast and light detector:** YOLOv8n reaches 0.958 mAP@0.5 on 639 held-out images, runs in about 0.03 s per image on a CPU and weighs 6.3 MB.
 - **Classical baseline from scratch:** preprocessing, colour / MSER / edge proposals, shape checks, HOG features and an SVM cascade, all in `src/`.
 - **Same yardstick for both:** one script (`evaluate.py`) scores both detectors with mAP@0.5 on the same images.
-- **Error analysis that changed the model:** measuring where the baseline lost signs raised its mAP from 0.489 to 0.567 and made it 4.6× faster.
+- **Error analysis:** where and why the classical pipeline falls behind YOLOv8n, measured stage by stage.
 - **52 sign classes** with Vietnamese and English names, one-line inference and a Gradio web demo.
 
 ## Results
@@ -43,25 +43,22 @@ Validation set: 639 images with 1,645 signs, never used for training or for choo
 | Model | mAP@0.5 | Precision | Recall | CPU time / image | Model size |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **YOLOv8n, fine-tuned** | **0.958** | **0.930** | **0.942** | **0.03 s** | **6.3 MB** |
-| HOG + SVM, improved | 0.567 | 0.704 | 0.500 | 2.2 s | 183 MB |
-| HOG + SVM, initial | 0.489 | 0.558 | 0.581 | 10.0 s | 133 MB |
+| HOG + SVM | 0.567 | 0.704 | 0.500 | 2.2 s | 183 MB |
 
-Per-class AP for every model is in [`outputs/eval_results.json`](outputs/eval_results.json).
+Per-class AP for both models is in [`outputs/eval_results.json`](outputs/eval_results.json).
 
 <img src="docs/images/compare.jpg" alt="YOLOv8n and HOG + SVM on the same image" width="100%">
 
-## Improving the classical baseline
+## Error analysis
 
-The analysis below comes from the initial pipeline's validation results. The new parameter values and thresholds were then chosen on training images only.
+Where the HOG + SVM pipeline falls behind YOLOv8n on the validation images:
 
-| What the analysis showed | Change | Effect on validation |
-|---|---|---|
-| 31% of signs never got a candidate region. Almost half of the misses (234 of 505) were smaller than 20 px; tilted signs accounted for only 31. | Lower the minimum region size in every proposal method and suppress fewer overlapping proposals. | Candidate recall 69.3% → 80.4% |
-| 86% of the time went to scoring about 360 regions per image with an RBF-SVM. | A linear SVM (82 KB) filters regions first; the RBF-SVM only sees the survivors. | 10.0 s → 2.2 s per image, even with about 750 regions |
-| The linear filter lets more background through. | Stage 2 also learns a background class from the regions the filter wrongly accepts. | Precision 0.558 → 0.704 |
-| Signs seen at an angle or inside an off-centre box are classified poorly. | Each training sign gets two augmented copies: rotation up to 12°, perspective tilt, box jitter, brightness. | Stage 2 macro F1 on cropped regions 0.80 → 0.86 |
+- **Candidate regions cap recall.** 80.4% of the signs are covered by a candidate region (IoU ≥ 0.5). The classifier never sees the rest, so recall cannot go higher, even with about 750 regions per image.
+- **Accuracy depends on the sign family.** Mean AP is 0.72 for prohibitory signs (P.\*), 0.50 for warning signs (W.\*) and 0.33 for mandatory signs (R.\*), against at least 0.93 for YOLOv8n. Blue signs are the hardest, as in the image above.
+- **Speed.** Preprocessing and region proposals take about 1.4 s per image and classification about 1.0 s. A linear SVM (82 KB) rejects most regions first, so the slower RBF-SVM only scores the few that look like signs.
+- **Size.** The RBF-SVM stores its support vectors and weighs 182 MB, against 6.3 MB for the whole YOLOv8n detector.
 
-The remaining gap to YOLOv8n is structural. Hand-designed HOG features still miss small and blue signs (AP 0.72 for prohibitory, 0.50 for warning and 0.33 for mandatory signs, against at least 0.93 for YOLOv8n), and the RBF-SVM grows with its support vectors (183 MB). A detector that learns its own features is both more accurate and far smaller.
+Hand-designed HOG features and a fixed proposal stage limit the classical approach. A detector that learns its own features is both more accurate and far smaller.
 
 ## Method
 
@@ -88,6 +85,7 @@ flowchart LR
 | ROI extraction | Size and aspect-ratio filtering, resize to 64×64 |
 | Features | HOG: 9 orientations, 8×8 px cells, 2×2 blocks (1,764-dim) |
 | Classification | Calibrated linear SVM filter → RBF-SVM over 52 classes and background |
+| Training | Sign regions augmented with rotation, perspective tilt, box jitter and brightness; stage 2 also learns a background class from regions the linear filter wrongly accepts |
 
 ## Installation
 

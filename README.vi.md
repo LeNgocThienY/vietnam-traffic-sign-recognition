@@ -2,7 +2,7 @@
 
 # Nhận diện biển báo giao thông Việt Nam
 
-Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam. Mô hình chính là YOLOv8n đã fine-tune; pipeline HOG + SVM cổ điển tự xây dựng đóng vai trò baseline và được cải thiện dựa trên phân tích lỗi.
+Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam. Mô hình chính là YOLOv8n đã fine-tune; pipeline HOG + SVM cổ điển tự xây dựng đóng vai trò baseline.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-111F68)](https://docs.ultralytics.com/)
@@ -21,7 +21,7 @@ Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam. Mô h
 
 - [Điểm nổi bật](#điểm-nổi-bật)
 - [Kết quả](#kết-quả)
-- [Cải thiện baseline cổ điển](#cải-thiện-baseline-cổ-điển)
+- [Phân tích lỗi](#phân-tích-lỗi)
 - [Phương pháp](#phương-pháp)
 - [Cài đặt](#cài-đặt)
 - [Sử dụng](#sử-dụng)
@@ -33,7 +33,7 @@ Phát hiện và phân loại 52 lớp biển báo giao thông Việt Nam. Mô h
 - **Mô hình nhanh và nhẹ:** YOLOv8n đạt mAP@0.5 0,958 trên 639 ảnh kiểm định, chạy khoảng 0,03 s mỗi ảnh trên CPU, dung lượng 6,3 MB.
 - **Baseline cổ điển tự xây dựng:** tiền xử lý, đề xuất vùng bằng màu / MSER / cạnh, kiểm tra hình dạng, đặc trưng HOG và chuỗi SVM, toàn bộ nằm trong `src/`.
 - **Cùng một thước đo:** một script (`evaluate.py`) chấm cả hai mô hình bằng mAP@0.5 trên cùng tập ảnh.
-- **Phân tích lỗi dẫn tới cải tiến thật:** đo xem baseline bỏ sót biển ở đâu đã nâng mAP từ 0,489 lên 0,567 và giúp nó chạy nhanh hơn 4,6 lần.
+- **Phân tích lỗi:** pipeline cổ điển kém YOLOv8n ở đâu và vì sao, đo theo từng bước.
 - **52 lớp biển báo**, có tên tiếng Việt và tiếng Anh, chạy nhận diện bằng một dòng lệnh và có web demo Gradio.
 
 ## Kết quả
@@ -43,25 +43,22 @@ Tập kiểm định gồm 639 ảnh với 1.645 biển báo, không dùng để
 | Mô hình | mAP@0.5 | Precision | Recall | Thời gian CPU / ảnh | Dung lượng |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **YOLOv8n, đã fine-tune** | **0,958** | **0,930** | **0,942** | **0,03 s** | **6,3 MB** |
-| HOG + SVM, bản cải tiến | 0,567 | 0,704 | 0,500 | 2,2 s | 183 MB |
-| HOG + SVM, bản đầu | 0,489 | 0,558 | 0,581 | 10,0 s | 133 MB |
+| HOG + SVM | 0,567 | 0,704 | 0,500 | 2,2 s | 183 MB |
 
-AP của từng lớp cho mọi mô hình nằm trong [`outputs/eval_results.json`](outputs/eval_results.json).
+AP của từng lớp cho cả hai mô hình nằm trong [`outputs/eval_results.json`](outputs/eval_results.json).
 
 <img src="docs/images/compare.jpg" alt="YOLOv8n và HOG + SVM trên cùng một ảnh" width="100%">
 
-## Cải thiện baseline cổ điển
+## Phân tích lỗi
 
-Phần phân tích dưới đây dựa trên kết quả kiểm định của pipeline bản đầu. Các tham số mới và ngưỡng tin cậy sau đó chỉ được chọn trên ảnh train.
+Những điểm pipeline HOG + SVM kém YOLOv8n trên tập kiểm định:
 
-| Phân tích cho thấy | Thay đổi | Kết quả trên tập kiểm định |
-|---|---|---|
-| 31% số biển không có vùng ứng viên nào. Gần một nửa số ca bỏ sót (234/505) là biển nhỏ hơn 20 px; biển bị nghiêng chỉ chiếm 31 ca. | Giảm kích thước vùng tối thiểu ở mọi phương pháp đề xuất và nới NMS giữa các vùng đề xuất. | Tỉ lệ biển có vùng ứng viên 69,3% → 80,4% |
-| 86% thời gian dành cho việc chấm khoảng 360 vùng mỗi ảnh bằng SVM RBF. | Một SVM tuyến tính (82 KB) lọc vùng trước; SVM RBF chỉ chấm các vùng còn lại. | 10,0 s → 2,2 s mỗi ảnh, dù số vùng tăng lên khoảng 750 |
-| Bộ lọc tuyến tính để lọt nhiều nền hơn. | Tầng 2 học thêm một lớp "nền" từ các vùng mà bộ lọc nhận nhầm. | Precision 0,558 → 0,704 |
-| Biển nhìn xiên hoặc nằm lệch trong khung bị phân loại kém. | Mỗi biển trong tập train có thêm hai bản tăng cường: xoay tới 12°, biến đổi phối cảnh, lệch khung, đổi độ sáng. | Macro F1 tầng 2 trên vùng đã cắt 0,80 → 0,86 |
+- **Bước tìm vùng ứng viên giới hạn recall.** 80,4% số biển báo được một vùng ứng viên bao trúng (IoU ≥ 0,5). Phần còn lại bộ phân loại không bao giờ nhìn thấy, nên recall không thể cao hơn, dù đã có khoảng 750 vùng mỗi ảnh.
+- **Độ chính xác phụ thuộc nhóm biển.** AP trung bình là 0,72 với biển cấm (P.\*), 0,50 với biển cảnh báo (W.\*) và 0,33 với biển hiệu lệnh (R.\*), so với tối thiểu 0,93 của YOLOv8n. Biển màu xanh khó nhất, như trong ảnh ở trên.
+- **Tốc độ.** Tiền xử lý và đề xuất vùng mất khoảng 1,4 s mỗi ảnh, phân loại khoảng 1,0 s. Một SVM tuyến tính (82 KB) loại phần lớn các vùng trước, nên SVM RBF chậm hơn chỉ phải chấm vài vùng trông giống biển báo.
+- **Dung lượng.** SVM RBF phải lưu các support vector nên nặng 182 MB, trong khi toàn bộ YOLOv8n chỉ 6,3 MB.
 
-Khoảng cách còn lại với YOLOv8n nằm ở bản chất phương pháp. Đặc trưng HOG thiết kế tay vẫn bỏ sót biển nhỏ và biển xanh (AP 0,72 với biển cấm, 0,50 với biển cảnh báo và 0,33 với biển hiệu lệnh, so với tối thiểu 0,93 của YOLOv8n), còn SVM RBF phình to theo số support vector (183 MB). Một mô hình tự học đặc trưng vừa chính xác hơn vừa nhỏ hơn nhiều.
+Đặc trưng HOG thiết kế tay và bước đề xuất vùng cố định là giới hạn của hướng cổ điển. Một mô hình tự học đặc trưng vừa chính xác hơn vừa nhỏ hơn nhiều.
 
 ## Phương pháp
 
@@ -88,6 +85,7 @@ flowchart LR
 | Trích xuất ROI | Lọc theo kích thước và tỷ lệ khung, resize về 64×64 |
 | Đặc trưng | HOG: 9 hướng, cell 8×8 px, block 2×2 (1.764 chiều) |
 | Phân loại | Bộ lọc SVM tuyến tính đã hiệu chỉnh xác suất → SVM RBF trên 52 lớp và lớp nền |
+| Huấn luyện | Tăng cường các vùng biển báo bằng xoay, biến đổi phối cảnh, lệch khung và đổi độ sáng; tầng 2 học thêm lớp "nền" từ các vùng mà bộ lọc tuyến tính nhận nhầm |
 
 ## Cài đặt
 
