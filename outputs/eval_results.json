@@ -70,8 +70,8 @@
   },
   "hog_svm": {
     "mAP50": 0.5665228861338814,
-    "precision": 0.7043701799485861,
-    "recall": 0.49969604863221884,
+    "precision": 0.8462321792260692,
+    "recall": 0.5051671732522797,
     "ap_per_class": {
       "0": 0.5141327738748016,
       "1": 0.2,
@@ -127,7 +127,7 @@
       "51": 0.0
     },
     "num_gt": 1645,
-    "num_predictions": 1167,
+    "num_predictions": 982,
     "median_latency_cpu_s": 2.188,
     "mean_latency_cpu_s": 2.324,
     "images": 639,
@@ -141,8 +141,8 @@
         "multi": 0.3
       },
       "operating_point": {
-        "bin": 0.7,
-        "multi": 0.7
+        "bin": 0.5,
+        "multi": 0.97
       }
     },
     "candidate_recall_iou50": 0.804,

@@ -74,8 +74,8 @@ hog:
 classifier:
   model_bin_path: outputs/models/svm_binary.joblib
   model_multi_path: outputs/models/svm_multiclass.joblib
-  bin_thr: 0.7
-  multi_thr: 0.7
+  bin_thr: 0.5
+  multi_thr: 0.97
   detection_nms_iou: 0.4
   svm_params:
     stage1: linear

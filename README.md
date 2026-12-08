@@ -67,7 +67,7 @@ Both detectors are scored by `evaluate.py` on the same 639 test photos (1,645 si
 | Model | mAP@0.5 | Precision | Recall | CPU time / photo | Size |
 |---|---:|---:|---:|---:|---:|
 | **YOLOv8n** | **0.958** | **0.930** | **0.942** | **0.03 s** | **6.3 MB** |
-| HOG + SVM | 0.567 | 0.704 | 0.500 | 2.2 s | 183 MB |
+| HOG + SVM | 0.567 | 0.846 | 0.505 | 2.2 s | 183 MB |
 
 <img src=".github/assets/ap_by_group.png" alt="Average precision by sign group" width="100%">
 
