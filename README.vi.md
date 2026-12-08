@@ -98,7 +98,7 @@ cd vietnam-traffic-sign-recognition
 pip install -r requirements.txt
 ```
 
-Tải `yolov8n_vnst.pt`, `svm_binary.joblib` và `svm_multiclass.joblib` từ [Release v2.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v2.0) vào `outputs/models/`, rồi chạy:
+Chạy mô hình. Các file mô hình (`yolov8n_vnst.pt`, `svm_binary.joblib`, `svm_multiclass.joblib`) được tự tải từ [Release v2.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v2.0) vào `outputs/models/` ở lần chạy đầu:
 
 ```bash
 python predict.py --image data/raw/images/0589.jpg
@@ -116,7 +116,7 @@ python predict.py --image data/raw/images/0589.jpg
 | 4. Huấn luyện YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) trên GPU Kaggle | `best.pt` và bản xuất ONNX |
 | 5. Huấn luyện HOG + SVM | `python train.py --workers 8` | `outputs/models/svm_*.joblib` (khoảng 45 phút trên 4 nhân CPU) |
 | 6. Đánh giá cả hai | `python evaluate.py --yolo outputs/models/yolov8n_vnst.pt --workers 4` | mAP, precision, recall và thời gian trong `outputs/eval/eval_results.json` |
-| 7. Kiểm thử / lint | `pytest -q` · `ruff check .` | 23 bài kiểm thử · lint |
+| 7. Kiểm thử / lint | `pytest -q` · `ruff check .` | 26 bài kiểm thử · lint |
 
 Huấn luyện và đánh giá cần bộ dữ liệu đầy đủ: tải [VNST](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) và đặt vào `data/raw/images/` và `data/raw/labels/` (repo chỉ kèm 5 ảnh mẫu). Các ảnh có tên trong `data/raw/split_dataset/test_files.txt` là tập kiểm tra.
 
@@ -157,23 +157,27 @@ vietnam-traffic-sign-recognition/
 ├── app.py                     # ứng dụng web Gradio
 ├── config.yaml                # tham số pipeline cổ điển
 ├── src/
-│   ├── preprocessing.py       # median blur + CLAHE
-│   ├── segmentation.py        # mặt nạ HSV cho biển đỏ, vàng, xanh
-│   ├── candidates.py          # đề xuất vùng bằng HSV, MSER, biên cạnh, gộp bằng NMS
-│   ├── shapes.py              # Hough circle, tam giác, hình chữ nhật
-│   ├── roi.py                 # gộp vùng đề xuất, bỏ trùng, cắt vùng
-│   ├── features.py            # đặc trưng HOG
-│   ├── classifier.py          # huấn luyện, đánh giá, lưu / tải SVM
-│   ├── pipeline.py            # ảnh -> vùng -> HOG -> SVM 2 tầng -> khung
+│   ├── hog_svm/               # pipeline cổ điển, mỗi bước một module
+│   │   ├── preprocessing.py   # median blur + CLAHE
+│   │   ├── segmentation.py    # mặt nạ HSV cho biển đỏ, vàng, xanh
+│   │   ├── candidates.py      # đề xuất vùng bằng HSV, MSER, biên cạnh, gộp bằng NMS
+│   │   ├── shapes.py          # Hough circle, tam giác, hình chữ nhật
+│   │   ├── roi.py             # gộp vùng đề xuất, bỏ trùng, cắt vùng
+│   │   ├── features.py        # đặc trưng HOG
+│   │   ├── classifier.py      # huấn luyện, đánh giá, lưu / tải SVM
+│   │   └── pipeline.py        # ảnh -> vùng -> HOG -> SVM 2 tầng -> khung
+│   ├── yolo.py                # lớp bọc mô hình YOLOv8n
+│   ├── weights.py             # tìm file mô hình, tự tải từ Releases nếu thiếu
 │   ├── metrics.py             # AP và mAP theo Pascal VOC
-│   ├── boxes.py, data.py      # hình học khung, nhãn, chia train / test
+│   ├── boxes.py, data.py      # hình học khung, nhãn, tên lớp, chia train / test
 │   └── config.py, visualize.py  # cấu hình, vẽ kết quả
 ├── notebooks/                 # 00-08: phân tích dữ liệu, mỗi bước một notebook, huấn luyện YOLOv8n
-├── tests/                     # 23 bài kiểm thử pytest
+├── tests/                     # 26 bài kiểm thử pytest
 ├── data/raw/                  # 5 ảnh mẫu, nhãn, tên lớp, danh sách ảnh kiểm tra
 ├── outputs/
 │   ├── eval_results.json      # kết quả báo cáo ở trên, kèm AP từng lớp
-│   └── models/                # đặt các mô hình của Release v2.0 vào đây
+│   └── models/                # file mô hình (tự tải ở lần chạy đầu)
+├── pyproject.toml             # cấu hình pytest và ruff
 └── .github/                   # CI, hình ảnh cho README
 ```
 

@@ -95,24 +95,13 @@ def extract_rois(image_bgr: np.ndarray, items: list[dict], min_w: int = 10, min_
     return valid_rois, rejected
 
 
-def merge_candidates(contour_items: list[dict], shape_items: list[dict],
-                     iou_dedup_threshold: float | None = None) -> list[dict]:
-    """Concatenate region proposals and shape detections.
+def merge_candidates(contour_items: list[dict], shape_items: list[dict]) -> list[dict]:
+    """Concatenate region proposals and shape detections, tagging each with its source.
 
-    With iou_dedup_threshold=None (the default used by the pipeline) nothing is
-    dropped here and apply_nms() alone decides which candidates survive.
+    Nothing is dropped here; apply_nms() decides which candidates survive.
     """
-    merged = [{**c, "source": c.get("source", "contour")} for c in contour_items]
-    if iou_dedup_threshold is None:
-        merged.extend({**c, "source": c.get("source", "circle")} for c in shape_items)
-        return merged
-
-    contour_boxes = [xywh_to_xyxy(c["bounding_box"]) for c in contour_items]
-    for shape in shape_items:
-        box = xywh_to_xyxy(shape["bounding_box"])
-        if not any(compute_iou(box, cb) >= iou_dedup_threshold for cb in contour_boxes):
-            merged.append({**shape, "source": shape.get("source", "circle")})
-    return merged
+    return ([{**c, "source": c.get("source", "contour")} for c in contour_items]
+            + [{**c, "source": c.get("source", "circle")} for c in shape_items])
 
 
 def apply_nms(items: list[dict], iou_threshold: float = 0.5, prioritize_source: bool = True) -> list[dict]:

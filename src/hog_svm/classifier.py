@@ -1,4 +1,6 @@
-"""RBF-SVM training, tuning, evaluation and persistence.
+"""SVM training, evaluation and persistence for the two-stage classifier.
+
+Stage 1 is a calibrated linear SVM (fast filter), stage 2 an RBF-SVM (sign type).
 
 Every model is stored together with its StandardScaler, because SVMs are
 sensitive to feature scale and the same scaling must be applied at inference.
@@ -11,7 +13,6 @@ import joblib
 import numpy as np
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC, LinearSVC
 
@@ -50,52 +51,6 @@ def train_linear_svm(X_train: np.ndarray, y_train: np.ndarray, C: float = 0.01,
     clf = CalibratedClassifierCV(svm, method="sigmoid", cv=3)
     clf.fit(X_scaled, y_train)
     return clf, scaler
-
-
-def tune_svm(X_train: np.ndarray, y_train: np.ndarray, param_grid: dict | None = None,
-             scoring: str = "f1_macro", cv: int = 3, n_jobs: int = -1,
-             class_weight: str | None = "balanced", probability: bool = True,
-             random_state: int = 42) -> tuple[SVC, StandardScaler, dict, float]:
-    """Grid-search C and gamma with stratified k-fold CV.
-
-    Returns (best_classifier, scaler, best_params, best_cv_score).
-    """
-    if param_grid is None:
-        param_grid = {
-            "C": [0.5, 1.0, 2.0, 5.0, 10.0],
-            "gamma": ["scale", 0.001, 0.01],
-        }
-
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X_train)
-
-    # StratifiedKFold needs at least n_splits samples in every class
-    counts = np.bincount(y_train[y_train >= 0]) if (y_train >= 0).any() else []
-    if len(counts) > 0:
-        min_class = int(counts[counts > 0].min()) if (counts > 0).any() else 2
-    else:
-        # binary labels 0/1
-        _, cnt = np.unique(y_train, return_counts=True)
-        min_class = int(cnt.min())
-    n_splits = max(2, min(int(cv), min_class))
-
-    base = SVC(
-        kernel="rbf",
-        class_weight=class_weight,
-        decision_function_shape="ovr",
-        probability=probability,
-        random_state=random_state,
-    )
-    gs = GridSearchCV(
-        base,
-        param_grid=param_grid,
-        scoring=scoring,
-        cv=StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state),
-        n_jobs=n_jobs,
-        refit=True,
-    )
-    gs.fit(X_scaled, y_train)
-    return gs.best_estimator_, scaler, gs.best_params_, float(gs.best_score_)
 
 
 def evaluate_svm(clf: SVC, scaler: StandardScaler, X: np.ndarray, y: np.ndarray) -> dict:

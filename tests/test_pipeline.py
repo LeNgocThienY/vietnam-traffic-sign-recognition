@@ -5,9 +5,9 @@ import numpy as np
 
 from src.config import load_pipeline_config
 from src.data import label_rois, list_images, load_ground_truth, split_images
-from src.features import extract_hog_features
-from src.pipeline import process_image_to_rois
-from src.preprocessing import preprocess
+from src.hog_svm.features import extract_hog_features
+from src.hog_svm.pipeline import process_image_to_rois
+from src.hog_svm.preprocessing import preprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "data/raw/images/0589.jpg"
@@ -41,7 +41,7 @@ def test_augment_roi_returns_patch_of_requested_size():
 
 
 def test_smaller_min_size_gives_more_proposals():
-    from src.candidates import propose_candidates
+    from src.hog_svm.candidates import propose_candidates
     img = preprocess(cv2.imread(str(SAMPLE)))
     strict, _ = propose_candidates(img, hsv_min_area=300, mser_min_wh=15, edge_min_area=300)
     loose, _ = propose_candidates(img, hsv_min_area=60, mser_min_wh=8, edge_min_area=80)

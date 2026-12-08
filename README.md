@@ -98,7 +98,7 @@ cd vietnam-traffic-sign-recognition
 pip install -r requirements.txt
 ```
 
-Download `yolov8n_vnst.pt`, `svm_binary.joblib` and `svm_multiclass.joblib` from [Release v2.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v2.0) into `outputs/models/`, then:
+Run a detector. The model files (`yolov8n_vnst.pt`, `svm_binary.joblib`, `svm_multiclass.joblib`) are downloaded from [Release v2.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v2.0) into `outputs/models/` on the first run:
 
 ```bash
 python predict.py --image data/raw/images/0589.jpg
@@ -116,7 +116,7 @@ The annotated photo and `detections.json` are written to `outputs/predictions/`.
 | 4. Train YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) on a Kaggle GPU | `best.pt` and the ONNX export |
 | 5. Train HOG + SVM | `python train.py --workers 8` | `outputs/models/svm_*.joblib` (about 45 minutes on 4 CPU cores) |
 | 6. Evaluate both | `python evaluate.py --yolo outputs/models/yolov8n_vnst.pt --workers 4` | mAP, precision, recall and time in `outputs/eval/eval_results.json` |
-| 7. Tests / lint | `pytest -q` · `ruff check .` | 23 tests · lint |
+| 7. Tests / lint | `pytest -q` · `ruff check .` | 26 tests · lint |
 
 Training and evaluation need the full dataset: download [VNST](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) and put it in `data/raw/images/` and `data/raw/labels/` (5 sample photos are included). Photos listed in `data/raw/split_dataset/test_files.txt` are the test set.
 
@@ -157,23 +157,27 @@ vietnam-traffic-sign-recognition/
 ├── app.py                     # Gradio web app
 ├── config.yaml                # classical pipeline parameters
 ├── src/
-│   ├── preprocessing.py       # median blur + CLAHE
-│   ├── segmentation.py        # HSV masks for red, yellow and blue signs
-│   ├── candidates.py          # HSV, MSER and edge proposals, merged by NMS
-│   ├── shapes.py              # Hough circles, triangles and rectangles
-│   ├── roi.py                 # merge proposals, remove duplicates, crop regions
-│   ├── features.py            # HOG features
-│   ├── classifier.py          # SVM training, evaluation, save / load
-│   ├── pipeline.py            # photo -> regions -> HOG -> SVM cascade -> boxes
+│   ├── hog_svm/               # classical pipeline, one module per stage
+│   │   ├── preprocessing.py   # median blur + CLAHE
+│   │   ├── segmentation.py    # HSV masks for red, yellow and blue signs
+│   │   ├── candidates.py      # HSV, MSER and edge proposals, merged by NMS
+│   │   ├── shapes.py          # Hough circles, triangles and rectangles
+│   │   ├── roi.py             # merge proposals, remove duplicates, crop regions
+│   │   ├── features.py        # HOG features
+│   │   ├── classifier.py      # SVM training, evaluation, save / load
+│   │   └── pipeline.py        # photo -> regions -> HOG -> SVM cascade -> boxes
+│   ├── yolo.py                # YOLOv8n detector wrapper
+│   ├── weights.py             # find model files, download them from Releases if missing
 │   ├── metrics.py             # Pascal VOC AP and mAP
-│   ├── boxes.py, data.py      # box geometry, labels and train / test split
+│   ├── boxes.py, data.py      # box geometry, labels, class names, train / test split
 │   └── config.py, visualize.py  # settings, drawing
 ├── notebooks/                 # 00-08: data analysis, one notebook per stage, YOLOv8n training
-├── tests/                     # 23 pytest tests
+├── tests/                     # 26 pytest tests
 ├── data/raw/                  # 5 sample photos, labels, class names, test split
 ├── outputs/
 │   ├── eval_results.json      # results reported above, with per-class AP
-│   └── models/                # put the Release v2.0 models here
+│   └── models/                # model files (downloaded on first run)
+├── pyproject.toml             # pytest and ruff settings
 └── .github/                   # CI workflow, README images
 ```
 

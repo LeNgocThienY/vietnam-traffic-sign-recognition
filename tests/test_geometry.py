@@ -3,8 +3,8 @@ import numpy as np
 import pytest
 
 from src.boxes import compute_iou_xywh, match_boxes, xywh_to_xyxy
-from src.roi import apply_nms, extract_rois, is_valid_roi
-from src.shapes import detect_circles, detect_polygons, preprocess_for_hough, preprocess_for_polygon
+from src.hog_svm.roi import apply_nms, extract_rois, is_valid_roi
+from src.hog_svm.shapes import detect_circles, detect_polygons, preprocess_for_hough, preprocess_for_polygon
 
 
 def test_box_conversion_and_iou():

@@ -6,14 +6,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.candidates import propose_candidates
-from src.classifier import load_model, predict_proba_safe
 from src.config import load_pipeline_config
-from src.features import extract_hog_features
-from src.preprocessing import preprocess
-from src.roi import apply_nms, extract_rois, merge_candidates
-from src.segmentation import segment_by_color
-from src.shapes import detect_circles, detect_polygons, preprocess_for_hough, preprocess_for_polygon
+from src.hog_svm.candidates import propose_candidates
+from src.hog_svm.classifier import load_model, predict_proba_safe
+from src.hog_svm.features import extract_hog_features
+from src.hog_svm.preprocessing import preprocess
+from src.hog_svm.roi import apply_nms, extract_rois, merge_candidates
+from src.hog_svm.segmentation import segment_by_color
+from src.hog_svm.shapes import detect_circles, detect_polygons, preprocess_for_hough, preprocess_for_polygon
 
 
 def _debug_color_mask(enhanced: np.ndarray, cfg: dict) -> np.ndarray:
@@ -76,7 +76,7 @@ def process_image_to_rois(image_bgr: np.ndarray, params: dict
     return enhanced, mask_debug, proposals_by_method, rois, rejected
 
 
-def _binary_sign_proba(clf_bin, scaler_bin, feats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def sign_probability(clf_bin, scaler_bin, feats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Probability that each ROI is a sign (class 1), with labels."""
     X = scaler_bin.transform(feats)
     pred = clf_bin.predict(X)
@@ -112,7 +112,7 @@ def classify_rois(rois: list[dict], params: dict, clf_bin, scaler_bin, clf_multi
         for roi in rois
     ], dtype=np.float32)
 
-    p_sign, _ = _binary_sign_proba(clf_bin, scaler_bin, feats)
+    p_sign, _ = sign_probability(clf_bin, scaler_bin, feats)
     sign_idx = np.where(p_sign >= bin_thr)[0]
     if len(sign_idx) == 0:
         return []
@@ -167,3 +167,27 @@ def run_pipeline_on_image(image_path: str | Path, project_root: str | Path | Non
     if return_debug:
         return enhanced, mask_debug, detections, {"union_components": proposals, "rejected_rois": rejected}
     return enhanced, mask_debug, detections
+
+
+class HogSvmDetector:
+    """The full classical pipeline with both SVMs loaded once.
+
+    Models come from model_dir when given, otherwise from the paths in config.yaml.
+    """
+
+    def __init__(self, model_dir: str | Path | None = None, params: dict | None = None,
+                 project_root: str | Path | None = None):
+        self.params = params if params is not None else load_pipeline_config(project_root)[0]
+        clf = self.params["classifier"]
+        bin_path, multi_path = clf["model_bin_path"], clf["model_multi_path"]
+        if model_dir is not None:
+            bin_path = Path(model_dir) / Path(bin_path).name
+            multi_path = Path(model_dir) / Path(multi_path).name
+        model_bin, scaler_bin = _load_or_fail(bin_path, "Stage 1")
+        model_multi, scaler_multi = _load_or_fail(multi_path, "Stage 2")
+        self.models = dict(model_bin=model_bin, scaler_bin=scaler_bin,
+                           model_multi=model_multi, scaler_multi=scaler_multi)
+
+    def __call__(self, image_path: str | Path) -> list[dict]:
+        """Detections with bounding_box (x, y, w, h), predicted_class, confidence and bin_confidence."""
+        return run_pipeline_on_image(image_path, params=self.params, **self.models)[2]
