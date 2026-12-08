@@ -126,7 +126,7 @@ def classify_rois(rois: list[dict], params: dict, clf_bin, scaler_bin, clf_multi
             "bin_confidence": float(p_sign[idx]),
         }
         for idx, pred_class, conf in zip(sign_idx, pred_multi, conf_multi, strict=True)
-        if conf >= multi_thr
+        if conf >= multi_thr and pred_class != -1  # -1: stage 2 rejects it as background
     ]
     nms_iou = params["classifier"].get("detection_nms_iou", params["roi"].get("nms_iou_threshold", 0.4))
     return apply_nms(results, iou_threshold=nms_iou, prioritize_source=False)
@@ -142,14 +142,16 @@ def _load_or_fail(path: str | Path, stage: str):
 
 def run_pipeline_on_image(image_path: str | Path, project_root: str | Path | None = None,
                           model_bin=None, scaler_bin=None, model_multi=None, scaler_multi=None,
-                          return_debug: bool = False):
+                          return_debug: bool = False, params: dict | None = None):
     """Detect and classify the signs in one image file.
 
-    Models are loaded from the paths in config.yaml unless passed in.
+    Models are loaded from the paths in config.yaml unless passed in, and
+    params (from load_pipeline_config) can be given to override the config.
     Returns (enhanced_image, debug_mask, detections), plus a debug dict when
     return_debug=True.
     """
-    params, _, _ = load_pipeline_config(project_root)
+    if params is None:
+        params, _, _ = load_pipeline_config(project_root)
     if model_bin is None or scaler_bin is None:
         model_bin, scaler_bin = _load_or_fail(params["classifier"]["model_bin_path"], "Stage 1")
     if model_multi is None or scaler_multi is None:

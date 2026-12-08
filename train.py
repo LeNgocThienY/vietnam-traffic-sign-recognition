@@ -5,7 +5,8 @@ HSV / MSER / Canny proposals, shape verification, NMS), labels each ROI against 
 ground truth, extracts HOG features and trains:
   - stage 1: binary SVM (sign vs background), linear by default so that scoring
     hundreds of regions per image stays fast
-  - stage 2: multi-class RBF-SVM (sign type), trained on sign ROIs only
+  - stage 2: multi-class RBF-SVM (sign type plus a background class learned from
+    the regions stage 1 wrongly accepts)
 
 Each sign ROI is also augmented with random rotation, perspective tilt, box
 jitter and brightness changes, so the classifier sees signs at an angle.
@@ -49,6 +50,9 @@ def parse_args():
     p.add_argument("--neg-per-pos", type=int, default=8,
                    help="Background ROIs kept per sign ROI in each image.")
     p.add_argument("--augment", type=int, default=2, help="Augmented copies of each sign ROI.")
+    p.add_argument("--hard-negatives", type=int, default=10000,
+                   help="Background ROIs that stage 1 mistakes for signs, added to stage 2 as a "
+                        "background class (0 disables).")
     p.add_argument("--cache", type=Path, default=None,
                    help="Save extracted features here and reuse them on the next run.")
     p.add_argument("--workers", type=int, default=1)
@@ -169,8 +173,18 @@ def main():
                                         class_weight=svm_cfg["class_weight"], probability=True)
     log.info("Stage 1 trained [%.0fs]", time.time() - start)
     start = time.time()
+    # Stage 2 also learns a background class from the regions stage 1 lets through,
+    # so it can reject them (a cascade: cheap linear filter, then RBF verification).
     sign = y_train != -1
-    clf_multi, scaler_multi = train_svm(X_train[sign], y_train[sign], kernel=svm_cfg["kernel"],
+    keep = sign.copy()
+    if args.hard_negatives > 0:
+        neg_idx = np.where(~sign)[0]
+        p_sign = clf_bin.predict_proba(scaler_bin.transform(X_train[neg_idx]))[:, 1]
+        hard = neg_idx[p_sign >= 0.5]
+        hard = np.random.default_rng(args.seed).permutation(hard)[: args.hard_negatives]
+        keep[hard] = True
+        log.info("Stage 2: %d sign ROIs + %d hard negatives", sign.sum(), len(hard))
+    clf_multi, scaler_multi = train_svm(X_train[keep], y_train[keep], kernel=svm_cfg["kernel"],
                                         C=svm_cfg["C_multi"], gamma=svm_cfg["gamma_multi"],
                                         class_weight=svm_cfg["class_weight"], probability=True)
     log.info("Stage 2 trained [%.0fs]", time.time() - start)

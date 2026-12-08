@@ -1,6 +1,6 @@
 # Pipeline parameters. Each section is tuned in the notebook of the same stage
 # (01_preprocessing ... 06_svm_classifier) and read by src/config.py.
-# Validation results live in outputs/metrics.json.
+# Detection results on the validation images live in outputs/eval_results.json.
 paths:
   data_processed: data/processed
   data_raw: data/raw
@@ -74,8 +74,8 @@ hog:
 classifier:
   model_bin_path: outputs/models/svm_binary.joblib
   model_multi_path: outputs/models/svm_multiclass.joblib
-  bin_thr: 0.5
-  multi_thr: 0.3
+  bin_thr: 0.7
+  multi_thr: 0.7
   detection_nms_iou: 0.4
   svm_params:
     stage1: linear
