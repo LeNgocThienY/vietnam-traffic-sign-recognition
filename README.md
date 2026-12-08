@@ -1,5 +1,3 @@
-<div align="center">
-
 # Vietnam Traffic Sign Recognition
 
 Detection and classification of 52 Vietnamese traffic sign classes: a fine-tuned YOLOv8n detector compared with a classical HOG + SVM pipeline built from scratch.
@@ -9,13 +7,14 @@ Detection and classification of 52 Vietnamese traffic sign classes: a fine-tuned
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 [![tests](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml/badge.svg)](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/actions/workflows/tests.yml)
+[![Live demo](https://img.shields.io/badge/Live%20demo-Hugging%20Face-FFD21E)](https://huggingface.co/spaces/Lyntxxx/vietnam-traffic-sign-recognition)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **English** · [Tiếng Việt](README.vi.md)
 
-<img src="docs/images/demo_main.jpg" alt="Traffic signs detected by YOLOv8n" width="100%">
+**Live demo:** [huggingface.co/spaces/Lyntxxx/vietnam-traffic-sign-recognition](https://huggingface.co/spaces/Lyntxxx/vietnam-traffic-sign-recognition) (YOLOv8n running in the browser, no install needed)
 
-</div>
+![Traffic signs detected by YOLOv8n](docs/images/demo_main.jpg)
 
 ## Results
 
