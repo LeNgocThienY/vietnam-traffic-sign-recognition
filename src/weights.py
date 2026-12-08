@@ -5,7 +5,8 @@ import logging
 import urllib.request
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+from src.config import PROJECT_ROOT
+
 MODEL_DIR = PROJECT_ROOT / "outputs" / "models"
 RELEASE_URL = "https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/latest/download"
 

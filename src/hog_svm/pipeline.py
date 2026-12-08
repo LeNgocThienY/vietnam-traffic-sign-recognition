@@ -136,7 +136,7 @@ def _load_or_fail(path: str | Path, stage: str):
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"{stage} model not found at {path}. "
-                                "Download it from GitHub Releases or run train.py.")
+                                "Download it from GitHub Releases or run scripts/train.py.")
     return load_model(path)
 
 

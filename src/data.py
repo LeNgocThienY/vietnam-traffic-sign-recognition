@@ -8,10 +8,11 @@ import cv2
 import numpy as np
 
 from src.boxes import compute_iou, xywh_to_xyxy
+from src.config import PROJECT_ROOT
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp")
 CLASS_FILES = {"vi": "classes_vie.txt", "en": "classes_en.txt", "code": "classes.txt"}
-RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
+RAW_DIR = PROJECT_ROOT / "data" / "raw"
 
 
 def get_image_dirs(cfg: dict, project_root: Path) -> tuple[Path, Path]:

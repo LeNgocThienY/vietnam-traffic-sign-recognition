@@ -17,6 +17,8 @@ from pathlib import Path
 
 import yaml
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 
 def find_project_root(start: str | Path | None = None) -> Path:
     """Folder that holds config.yaml: start (default: cwd) or its parent when run from notebooks/."""

@@ -12,7 +12,7 @@ Each sign ROI is also augmented with random rotation, perspective tilt, box
 jitter and brightness changes, so the classifier sees signs at an angle.
 
 Example:
-    python train.py --images data/raw/images --labels data/raw/labels --workers 8
+    python -m scripts.train --images data/raw/images --labels data/raw/labels --workers 8
 """
 import argparse
 import json
@@ -26,13 +26,12 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.config import load_config, load_pipeline_config
+from src.config import PROJECT_ROOT, load_config, load_pipeline_config
 from src.data import label_rois, list_images, load_ground_truth, read_split, split_images
 from src.hog_svm.classifier import evaluate_svm, save_model, train_linear_svm, train_svm
 from src.hog_svm.features import extract_hog_features
 from src.hog_svm.pipeline import process_image_to_rois
-
-PROJECT_ROOT = Path(__file__).resolve().parent
+from src.hog_svm.roi import augment_roi
 
 log = logging.getLogger("train")
 
@@ -57,26 +56,6 @@ def parse_args():
     p.add_argument("--limit", type=int, default=None, help="Use only the first N images (quick test).")
     p.add_argument("--seed", type=int, default=42)
     return p.parse_args()
-
-
-def augment_roi(image: np.ndarray, box, size: tuple[int, int], rng: np.random.Generator) -> np.ndarray:
-    """Warp a jittered, rotated and tilted version of box onto a size patch.
-
-    The four corners of the box are moved independently (up to 12% of its size)
-    and rotated by up to 12 degrees, which mimics signs seen at an angle and
-    proposals that are slightly off. Brightness and contrast are also varied.
-    """
-    x, y, w, h = box
-    corners = np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
-    corners += rng.uniform(-0.12, 0.12, size=(4, 2)).astype(np.float32) * [w, h]
-    angle = np.deg2rad(rng.uniform(-12, 12))
-    center = corners.mean(axis=0)
-    rot = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]], dtype=np.float32)
-    corners = (corners - center) @ rot.T + center
-    dst = np.array([[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]], dtype=np.float32)
-    patch = cv2.warpPerspective(image, cv2.getPerspectiveTransform(corners, dst), size,
-                                flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
-    return cv2.convertScaleAbs(patch, alpha=rng.uniform(0.75, 1.25), beta=rng.uniform(-20, 20))
 
 
 def extract_image_samples(job):
