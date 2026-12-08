@@ -25,6 +25,29 @@ def test_hog_feature_size():
     assert feat.shape == (1764,)
 
 
+def test_hog_without_visualisation_matches():
+    roi = np.random.default_rng(1).integers(0, 255, (64, 64, 3), dtype=np.uint8)
+    full, _ = extract_hog_features(roi)
+    fast, vis = extract_hog_features(roi, visualize=False)
+    assert vis is None and np.allclose(full, fast)
+
+
+def test_augment_roi_returns_patch_of_requested_size():
+    from train import augment_roi
+    img = cv2.imread(str(SAMPLE))
+    rng = np.random.default_rng(0)
+    patch = augment_roi(img, (100, 100, 40, 40), (64, 64), rng)
+    assert patch.shape == (64, 64, 3) and patch.dtype == np.uint8
+
+
+def test_smaller_min_size_gives_more_proposals():
+    from src.candidates import propose_candidates
+    img = preprocess(cv2.imread(str(SAMPLE)))
+    strict, _ = propose_candidates(img, hsv_min_area=300, mser_min_wh=15, edge_min_area=300)
+    loose, _ = propose_candidates(img, hsv_min_area=60, mser_min_wh=8, edge_min_area=80)
+    assert len(loose) >= len(strict)
+
+
 def test_config_loads_and_resolves_model_paths():
     params, _, _ = load_pipeline_config(ROOT)
     assert Path(params["classifier"]["model_bin_path"]).is_absolute()

@@ -48,6 +48,8 @@ def process_image_to_rois(image_bgr: np.ndarray, params: dict
         canny_low=cand["canny_low"], canny_high=cand["canny_high"],
         hsv_ar_range=cand["hsv_ar_range"], hsv_min_extent=cand["hsv_min_extent"],
         mser_ar_range=cand["mser_ar_range"], mser_min_extent=cand["mser_min_extent"],
+        hsv_min_area=cand.get("hsv_min_area", 300), mser_min_wh=cand.get("mser_min_wh", 15),
+        edge_min_area=cand.get("edge_min_area", 300),
     )
     contour_items = [{"bounding_box": [x, y, w, h], "source": "contour"} for x, y, w, h in proposal_boxes]
     mask_debug = _debug_color_mask(enhanced, params["color_mask"])
@@ -106,10 +108,9 @@ def classify_rois(rois: list[dict], params: dict, clf_bin, scaler_bin, clf_multi
     multi_thr = params["classifier"]["multi_confidence_threshold"]
 
     feats = np.array([
-        extract_hog_features(cv2.resize(roi["crop"], resize_to, interpolation=cv2.INTER_AREA),
-                             resize_to=resize_to, **hog_params)[0]
+        extract_hog_features(roi["crop"], resize_to=resize_to, visualize=False, **hog_params)[0]
         for roi in rois
-    ])
+    ], dtype=np.float32)
 
     p_sign, _ = _binary_sign_proba(clf_bin, scaler_bin, feats)
     sign_idx = np.where(p_sign >= bin_thr)[0]
@@ -127,8 +128,8 @@ def classify_rois(rois: list[dict], params: dict, clf_bin, scaler_bin, clf_multi
         for idx, pred_class, conf in zip(sign_idx, pred_multi, conf_multi, strict=True)
         if conf >= multi_thr
     ]
-    return apply_nms(results, iou_threshold=params["roi"].get("nms_iou_threshold", 0.4),
-                     prioritize_source=False)
+    nms_iou = params["classifier"].get("detection_nms_iou", params["roi"].get("nms_iou_threshold", 0.4))
+    return apply_nms(results, iou_threshold=nms_iou, prioritize_source=False)
 
 
 def _load_or_fail(path: str | Path, stage: str):

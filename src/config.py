@@ -112,6 +112,9 @@ def load_pipeline_config(project_root: str | Path | None = None) -> tuple[dict, 
             mser_delta=cand.get("mser_delta_used", 5),
             canny_low=cand.get("canny_low_used", 50),
             canny_high=cand.get("canny_high_used", 150),
+            hsv_min_area=cand.get("hsv_min_area", 300),
+            mser_min_wh=cand.get("mser_min_wh", 15),
+            edge_min_area=cand.get("edge_min_area", 300),
         ),
         "shapes": dict(
             circle={**_DEFAULT_CIRCLE, **shapes.get("circle", {})},
@@ -138,6 +141,7 @@ def load_pipeline_config(project_root: str | Path | None = None) -> tuple[dict, 
             model_multi_path=clf.get("model_multi_path", "outputs/models/svm_multiclass.joblib"),
             bin_confidence_threshold=clf.get("bin_thr", 0.20),
             multi_confidence_threshold=clf.get("multi_thr", 0.15),
+            detection_nms_iou=clf.get("detection_nms_iou", roi.get("nms_iou_threshold", 0.4)),
         ),
     }
     for key in ("model_bin_path", "model_multi_path"):
