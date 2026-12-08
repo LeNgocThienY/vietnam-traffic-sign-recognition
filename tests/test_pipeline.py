@@ -33,7 +33,7 @@ def test_hog_without_visualisation_matches():
 
 
 def test_augment_roi_returns_patch_of_requested_size():
-    from train import augment_roi
+    from src.hog_svm.roi import augment_roi
     img = cv2.imread(str(SAMPLE))
     rng = np.random.default_rng(0)
     patch = augment_roi(img, (100, 100, 40, 40), (64, 64), rng)

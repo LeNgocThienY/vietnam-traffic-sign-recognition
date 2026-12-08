@@ -45,7 +45,7 @@ Một hệ thống hỗ trợ lái xe hay cập nhật bản đồ cần tìm đ
 | 52 lớp, có lớp gần như giống hệt nhau (giới hạn tốc độ 40/50/60/80), có lớp chỉ có 3 mẫu | Báo cáo AP cho từng lớp, không chỉ con số tổng |
 | Biển bị chụp nghiêng, trong bóng râm hoặc ngược sáng | Tăng tương phản (CLAHE), vùng huấn luyện được xoay, nghiêng và đổi độ sáng ngẫu nhiên |
 | Mô hình phải chạy được khi không có GPU | YOLOv8n (6.3 MB) xuất sang ONNX, chạy trong trình duyệt bằng ONNX Runtime Web |
-| Hai phương pháp rất khác nhau cần so sánh công bằng | Cùng cách chia train / test, cùng script (`evaluate.py`), cùng thước đo Pascal VOC mAP@0.5 |
+| Hai phương pháp rất khác nhau cần so sánh công bằng | Cùng cách chia train / test, cùng script (`scripts/evaluate.py`), cùng thước đo Pascal VOC mAP@0.5 |
 
 ## Kiến trúc
 
@@ -62,7 +62,7 @@ Một hệ thống hỗ trợ lái xe hay cập nhật bản đồ cần tìm đ
 
 ## Kết quả
 
-Hai mô hình được chấm bằng cùng script `evaluate.py` trên 639 ảnh kiểm tra (1.645 biển báo), không dùng để huấn luyện.
+Hai mô hình được chấm bằng cùng script `scripts/evaluate.py` trên 639 ảnh kiểm tra (1.645 biển báo), không dùng để huấn luyện.
 
 | Mô hình | mAP@0.5 | Precision | Recall | Thời gian CPU / ảnh | Kích thước |
 |---|---:|---:|---:|---:|---:|
@@ -101,7 +101,7 @@ pip install -r requirements.txt
 Chạy mô hình. Các file mô hình (`yolov8n_vnst.pt`, `svm_binary.joblib`, `svm_multiclass.joblib`) được tự tải từ [Release v2.0](https://github.com/LeNgocThienY/vietnam-traffic-sign-recognition/releases/tag/v2.0) vào `outputs/models/` ở lần chạy đầu:
 
 ```bash
-python predict.py --image data/raw/images/0589.jpg
+python -m scripts.predict --image data/raw/images/0589.jpg
 ```
 
 Ảnh đã vẽ khung và `detections.json` được lưu trong `outputs/predictions/`.
@@ -110,12 +110,12 @@ python predict.py --image data/raw/images/0589.jpg
 
 | Phần | Lệnh | Kết quả |
 |---|---|---|
-| 1. Nhận diện biển báo | `python predict.py --image <ảnh hoặc thư mục>` | Khung và tên biển của YOLOv8n trong `outputs/predictions/` |
-| 2. Pipeline cổ điển | `python predict.py --image <ảnh> --model hog-svm` | Kết quả tương tự từ HOG + SVM |
-| 3. Ứng dụng web | `python app.py` | Ứng dụng Gradio tại http://127.0.0.1:7860, chọn một trong hai mô hình |
+| 1. Nhận diện biển báo | `python -m scripts.predict --image <ảnh hoặc thư mục>` | Khung và tên biển của YOLOv8n trong `outputs/predictions/` |
+| 2. Pipeline cổ điển | `python -m scripts.predict --image <ảnh> --model hog-svm` | Kết quả tương tự từ HOG + SVM |
+| 3. Ứng dụng web | `python -m scripts.app` | Ứng dụng Gradio tại http://127.0.0.1:7860, chọn một trong hai mô hình |
 | 4. Huấn luyện YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) trên GPU Kaggle | `best.pt` và bản xuất ONNX |
-| 5. Huấn luyện HOG + SVM | `python train.py --workers 8` | `outputs/models/svm_*.joblib` (khoảng 45 phút trên 4 nhân CPU) |
-| 6. Đánh giá cả hai | `python evaluate.py --yolo outputs/models/yolov8n_vnst.pt --workers 4` | mAP, precision, recall và thời gian trong `outputs/eval/eval_results.json` |
+| 5. Huấn luyện HOG + SVM | `python -m scripts.train --workers 8` | `outputs/models/svm_*.joblib` (khoảng 45 phút trên 4 nhân CPU) |
+| 6. Đánh giá cả hai | `python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --workers 4` | mAP, precision, recall và thời gian trong `outputs/eval/eval_results.json` |
 | 7. Kiểm thử / lint | `pytest -q` · `ruff check .` | 26 bài kiểm thử · lint |
 
 Huấn luyện và đánh giá cần bộ dữ liệu đầy đủ: tải [VNST](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) và đặt vào `data/raw/images/` và `data/raw/labels/` (repo chỉ kèm 5 ảnh mẫu). Các ảnh có tên trong `data/raw/split_dataset/test_files.txt` là tập kiểm tra.
@@ -123,9 +123,9 @@ Huấn luyện và đánh giá cần bộ dữ liệu đầy đủ: tải [VNST]
 <details>
 <summary><b>Tuỳ chọn khác</b></summary>
 
-- `predict.py --lang en` in tên biển bằng tiếng Anh; `--conf 0.4` nâng ngưỡng confidence của YOLOv8n.
-- `train.py --cache data/processed/roi_features.npz` lưu đặc trưng đã trích để lần chạy sau dùng lại.
-- `evaluate.py --limit 50` chỉ chạy trên 50 ảnh kiểm tra đầu tiên để thử nhanh.
+- `python -m scripts.predict --lang en` in tên biển bằng tiếng Anh; `--conf 0.4` nâng ngưỡng confidence của YOLOv8n.
+- `python -m scripts.train --cache data/processed/roi_features.npz` lưu đặc trưng đã trích để lần chạy sau dùng lại.
+- `python -m scripts.evaluate --limit 50` chỉ chạy trên 50 ảnh kiểm tra đầu tiên để thử nhanh.
 - Tham số của pipeline (kích thước vùng đề xuất, ô HOG, ngưỡng SVM) nằm trong `config.yaml`.
 
 </details>
@@ -151,18 +151,18 @@ Huấn luyện và đánh giá cần bộ dữ liệu đầy đủ: tải [VNST]
 
 ```text
 vietnam-traffic-sign-recognition/
-├── predict.py                 # nhận diện biển trên một ảnh hoặc thư mục (YOLOv8n hoặc HOG + SVM)
-├── train.py                   # tạo dữ liệu vùng và huấn luyện SVM 2 tầng
-├── evaluate.py                # mAP, precision, recall và thời gian của hai mô hình
-├── app.py                     # ứng dụng web Gradio
-├── config.yaml                # tham số pipeline cổ điển
+├── scripts/                   # các lệnh chạy chính
+│   ├── predict.py             # nhận diện biển trên một ảnh hoặc thư mục (YOLOv8n hoặc HOG + SVM)
+│   ├── train.py               # tạo dữ liệu vùng và huấn luyện SVM 2 tầng
+│   ├── evaluate.py            # mAP, precision, recall và thời gian của hai mô hình
+│   └── app.py                 # ứng dụng web Gradio
 ├── src/
 │   ├── hog_svm/               # pipeline cổ điển, mỗi bước một module
 │   │   ├── preprocessing.py   # median blur + CLAHE
 │   │   ├── segmentation.py    # mặt nạ HSV cho biển đỏ, vàng, xanh
 │   │   ├── candidates.py      # đề xuất vùng bằng HSV, MSER, biên cạnh, gộp bằng NMS
 │   │   ├── shapes.py          # Hough circle, tam giác, hình chữ nhật
-│   │   ├── roi.py             # gộp vùng đề xuất, bỏ trùng, cắt vùng
+│   │   ├── roi.py             # gộp vùng đề xuất, bỏ trùng, cắt và tăng cường vùng
 │   │   ├── features.py        # đặc trưng HOG
 │   │   ├── classifier.py      # huấn luyện, đánh giá, lưu / tải SVM
 │   │   └── pipeline.py        # ảnh -> vùng -> HOG -> SVM 2 tầng -> khung
@@ -177,6 +177,7 @@ vietnam-traffic-sign-recognition/
 ├── outputs/
 │   ├── eval_results.json      # kết quả báo cáo ở trên, kèm AP từng lớp
 │   └── models/                # file mô hình (tự tải ở lần chạy đầu)
+├── config.yaml                # tham số pipeline cổ điển
 ├── pyproject.toml             # cấu hình pytest và ruff
 └── .github/                   # CI, hình ảnh cho README
 ```

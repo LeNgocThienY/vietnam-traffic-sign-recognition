@@ -4,18 +4,17 @@ Missing model files are downloaded from the latest GitHub Release on start-up.
 """
 import logging
 import time
-from pathlib import Path
 
 import cv2
 import gradio as gr
 
+from src.config import PROJECT_ROOT
 from src.data import load_class_names
 from src.hog_svm.pipeline import HogSvmDetector
 from src.visualize import draw_detections
 from src.weights import MODEL_DIR, SVM_BINARY, SVM_MULTICLASS, YOLO_WEIGHTS, get_weights
 from src.yolo import YoloDetector
 
-PROJECT_ROOT = Path(__file__).resolve().parent
 YOLO = "YOLOv8n (deep learning)"
 HOG_SVM = "HOG + SVM (classical baseline)"
 LANGUAGES = {"Tiếng Việt": "vi", "English": "en"}

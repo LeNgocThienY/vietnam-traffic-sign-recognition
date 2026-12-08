@@ -1,4 +1,7 @@
-"""ROI extraction: merge candidates, suppress duplicates and crop regions for classification."""
+"""ROI extraction: merge candidates, suppress duplicates and crop regions for classification.
+
+augment_roi makes the randomly warped training crops used by scripts/train.py.
+"""
 from __future__ import annotations
 
 import cv2
@@ -130,3 +133,23 @@ def apply_nms(items: list[dict], iou_threshold: float = 0.5, prioritize_source: 
         kept.append(current_item)
         scored = [t for t in scored if compute_iou(current_box, t[1]) < iou_threshold]
     return kept
+
+
+def augment_roi(image: np.ndarray, box, size: tuple[int, int], rng: np.random.Generator) -> np.ndarray:
+    """Warp a jittered, rotated and tilted version of box onto a size patch.
+
+    The four corners of the box are moved independently (up to 12% of its size)
+    and rotated by up to 12 degrees, which mimics signs seen at an angle and
+    proposals that are slightly off. Brightness and contrast are also varied.
+    """
+    x, y, w, h = box
+    corners = np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
+    corners += rng.uniform(-0.12, 0.12, size=(4, 2)).astype(np.float32) * [w, h]
+    angle = np.deg2rad(rng.uniform(-12, 12))
+    center = corners.mean(axis=0)
+    rot = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]], dtype=np.float32)
+    corners = (corners - center) @ rot.T + center
+    dst = np.array([[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]], dtype=np.float32)
+    patch = cv2.warpPerspective(image, cv2.getPerspectiveTransform(corners, dst), size,
+                                flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    return cv2.convertScaleAbs(patch, alpha=rng.uniform(0.75, 1.25), beta=rng.uniform(-20, 20))

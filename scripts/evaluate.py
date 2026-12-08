@@ -4,7 +4,7 @@ Evaluates the HOG + SVM pipeline and, if weights are given, a YOLO model on the
 same validation images, so both approaches are compared on equal terms.
 
 Example:
-    python evaluate.py --yolo outputs/models/yolov8n_vnst.pt --output outputs/eval
+    python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --output outputs/eval
 """
 import argparse
 import json
@@ -18,14 +18,13 @@ import cv2
 import numpy as np
 
 from src.boxes import xywh_to_xyxy
-from src.config import load_pipeline_config
+from src.config import PROJECT_ROOT, load_pipeline_config
 from src.data import list_images, load_ground_truth, read_split
 from src.hog_svm.pipeline import HogSvmDetector
 from src.metrics import evaluate_detections
 from src.weights import MODEL_DIR
 from src.yolo import YoloDetector
 
-PROJECT_ROOT = Path(__file__).resolve().parent
 log = logging.getLogger("evaluate")
 
 

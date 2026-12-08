@@ -3,9 +3,9 @@
 Missing model files are downloaded from the latest GitHub Release.
 
 Examples:
-    python predict.py --image path/to/street.jpg
-    python predict.py --image path/to/folder --output results/ --lang en
-    python predict.py --image path/to/street.jpg --model hog-svm
+    python -m scripts.predict --image path/to/street.jpg
+    python -m scripts.predict --image path/to/folder --output results/ --lang en
+    python -m scripts.predict --image path/to/street.jpg --model hog-svm
 """
 import argparse
 import json
@@ -16,13 +16,13 @@ from pathlib import Path
 
 import cv2
 
+from src.config import PROJECT_ROOT
 from src.data import IMAGE_EXTENSIONS, load_class_names
 from src.hog_svm.pipeline import HogSvmDetector
 from src.visualize import draw_detections
 from src.weights import MODEL_DIR, SVM_BINARY, SVM_MULTICLASS, YOLO_WEIGHTS, get_weights
 from src.yolo import YoloDetector
 
-PROJECT_ROOT = Path(__file__).resolve().parent
 log = logging.getLogger("predict")
 
 
