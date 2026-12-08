@@ -1,19 +1,19 @@
+# Core pipeline
 opencv-python>=4.8,<5
 numpy>=1.24,<2
 scikit-learn>=1.3,<2
 scikit-image>=0.21,<1
-pandas>=2.0,<3
-matplotlib>=3.7,<4
 pyyaml>=6.0,<7
 pillow>=10.0,<11
-imagehash>=4.3,<5
-tqdm>=4.65,<5
 joblib>=1.3,<2
 
-# Web demo (app.py) and YOLOv8 comparison (evaluate.py --yolo)
-gradio>=4.44
+# YOLOv8n (predict.py, evaluate.py --yolo) and the Gradio demo (app.py)
 ultralytics>=8.3.200
+gradio>=4.44
 
-# Jupyter (để mở/chạy notebook) — tuỳ máy có thể đã cài sẵn
+# Notebooks
 jupyter>=1.0
-ipykernel>=6.25
+matplotlib>=3.7,<4
+pandas>=2.0,<3
+imagehash>=4.3,<5
+tqdm>=4.65,<5
