@@ -10,12 +10,20 @@ import numpy as np
 from src.boxes import compute_iou, xywh_to_xyxy
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp")
+CLASS_FILES = {"vi": "classes_vie.txt", "en": "classes_en.txt", "code": "classes.txt"}
+RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 
 
 def get_image_dirs(cfg: dict, project_root: Path) -> tuple[Path, Path]:
     """Return the raw image and label folders configured in config.yaml."""
     raw = Path(project_root) / cfg["paths"]["data_raw"]
     return raw / "images", raw / "labels"
+
+
+def load_class_names(lang: str = "vi", raw_dir: str | Path = RAW_DIR) -> list[str]:
+    """The 52 class names in Vietnamese ("vi"), English ("en") or as sign codes ("code")."""
+    with open(Path(raw_dir) / CLASS_FILES[lang], encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
 
 
 def list_images(image_dir: str | Path, extensions: Iterable[str] = IMAGE_EXTENSIONS) -> list[Path]:

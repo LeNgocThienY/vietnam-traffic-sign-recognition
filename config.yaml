@@ -1,14 +1,9 @@
-# Pipeline parameters. Each section is tuned in the notebook of the same stage
-# (01_preprocessing ... 06_svm_classifier) and read by src/config.py.
-# Detection results on the validation images live in outputs/eval_results.json.
+# HOG + SVM pipeline parameters, read by src/config.py. Each section is tuned in the
+# notebook of the same stage (01_preprocessing ... 06_svm_classifier).
+# svm_params: C_linear for the stage 1 linear SVM, C_multi / gamma_multi for the stage 2 RBF-SVM.
 paths:
-  data_processed: data/processed
   data_raw: data/raw
   outputs: outputs
-
-dataset:
-  phash_thresh: 8
-  random_seed: 42
 
 preprocessing:
   median_kernel: 3
@@ -78,12 +73,7 @@ classifier:
   multi_thr: 0.97
   detection_nms_iou: 0.4
   svm_params:
-    stage1: linear
     C_linear: 0.01
-    C_bin: 5.0
     C_multi: 5.0
-    class_weight: balanced
-    gamma_bin: scale
     gamma_multi: scale
-    kernel: rbf
-    probability: true
+    class_weight: balanced

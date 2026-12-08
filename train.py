@@ -18,7 +18,6 @@ import argparse
 import json
 import logging
 import random
-import sys
 import time
 import zlib
 from concurrent.futures import ProcessPoolExecutor
@@ -27,14 +26,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-PROJECT_ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(PROJECT_ROOT))
+from src.config import load_config, load_pipeline_config
+from src.data import label_rois, list_images, load_ground_truth, read_split, split_images
+from src.hog_svm.classifier import evaluate_svm, save_model, train_linear_svm, train_svm
+from src.hog_svm.features import extract_hog_features
+from src.hog_svm.pipeline import process_image_to_rois
 
-from src.classifier import evaluate_svm, save_model, train_linear_svm, train_svm  # noqa: E402
-from src.config import load_config, load_pipeline_config  # noqa: E402
-from src.data import label_rois, list_images, load_ground_truth, read_split, split_images  # noqa: E402
-from src.features import extract_hog_features  # noqa: E402
-from src.pipeline import process_image_to_rois  # noqa: E402
+PROJECT_ROOT = Path(__file__).resolve().parent
 
 log = logging.getLogger("train")
 
@@ -163,14 +161,8 @@ def main():
              (y_train != -1).sum(), 0 if y_val is None else len(y_val), time.time() - start)
 
     start = time.time()
-    if svm_cfg.get("stage1", "linear") == "linear":
-        clf_bin, scaler_bin = train_linear_svm(X_train, (y_train != -1).astype(int),
-                                               C=svm_cfg.get("C_linear", 0.01),
-                                               class_weight=svm_cfg["class_weight"])
-    else:
-        clf_bin, scaler_bin = train_svm(X_train, (y_train != -1).astype(int), kernel="rbf",
-                                        C=svm_cfg["C_bin"], gamma=svm_cfg["gamma_bin"],
-                                        class_weight=svm_cfg["class_weight"], probability=True)
+    clf_bin, scaler_bin = train_linear_svm(X_train, (y_train != -1).astype(int), C=svm_cfg["C_linear"],
+                                           class_weight=svm_cfg["class_weight"])
     log.info("Stage 1 trained [%.0fs]", time.time() - start)
     start = time.time()
     # Stage 2 also learns a background class from the regions stage 1 lets through,
@@ -184,7 +176,7 @@ def main():
         hard = np.random.default_rng(args.seed).permutation(hard)[: args.hard_negatives]
         keep[hard] = True
         log.info("Stage 2: %d sign ROIs + %d hard negatives", sign.sum(), len(hard))
-    clf_multi, scaler_multi = train_svm(X_train[keep], y_train[keep], kernel=svm_cfg["kernel"],
+    clf_multi, scaler_multi = train_svm(X_train[keep], y_train[keep], kernel="rbf",
                                         C=svm_cfg["C_multi"], gamma=svm_cfg["gamma_multi"],
                                         class_weight=svm_cfg["class_weight"], probability=True)
     log.info("Stage 2 trained [%.0fs]", time.time() - start)

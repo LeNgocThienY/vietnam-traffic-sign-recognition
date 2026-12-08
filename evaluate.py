@@ -17,16 +17,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from src.boxes import xywh_to_xyxy
+from src.config import load_pipeline_config
+from src.data import list_images, load_ground_truth, read_split
+from src.hog_svm.pipeline import HogSvmDetector
+from src.metrics import evaluate_detections
+from src.weights import MODEL_DIR
+from src.yolo import YoloDetector
+
 PROJECT_ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(PROJECT_ROOT))
-
-from src.boxes import xywh_to_xyxy  # noqa: E402
-from src.classifier import load_model  # noqa: E402
-from src.config import load_pipeline_config  # noqa: E402
-from src.data import list_images, load_ground_truth, read_split  # noqa: E402
-from src.metrics import evaluate_detections  # noqa: E402
-from src.pipeline import run_pipeline_on_image  # noqa: E402
-
 log = logging.getLogger("evaluate")
 
 
@@ -37,7 +36,7 @@ def parse_args():
     p.add_argument("--val-split", type=Path, default=PROJECT_ROOT / "data/raw/split_dataset/test_files.txt",
                    help="Evaluate only on images listed here (use --all to ignore).")
     p.add_argument("--all", action="store_true", help="Evaluate on every image in --images.")
-    p.add_argument("--models", type=Path, default=PROJECT_ROOT / "outputs/models",
+    p.add_argument("--models", type=Path, default=MODEL_DIR,
                    help="Folder with svm_binary.joblib and svm_multiclass.joblib.")
     p.add_argument("--yolo", type=Path, default=None, help="Optional YOLO weights to evaluate as well.")
     p.add_argument("--iou", type=float, default=0.5)
@@ -62,25 +61,20 @@ def _load_hog_svm(model_dir, map_thresholds):
     precision and recall.
     """
     global _HOG_SVM
-    model_bin, scaler_bin = load_model(Path(model_dir) / "svm_binary.joblib")
-    model_multi, scaler_multi = load_model(Path(model_dir) / "svm_multiclass.joblib")
     params, _, _ = load_pipeline_config(PROJECT_ROOT)
     operating = dict(params["classifier"])
     params["classifier"].update(bin_confidence_threshold=map_thresholds[0],
                                 multi_confidence_threshold=map_thresholds[1])
-    _HOG_SVM = dict(models=dict(model_bin=model_bin, scaler_bin=scaler_bin, model_multi=model_multi,
-                                scaler_multi=scaler_multi),
-                    params=params, bin_thr=operating["bin_confidence_threshold"],
+    _HOG_SVM = dict(detect=HogSvmDetector(model_dir=model_dir, params=params),
+                    bin_thr=operating["bin_confidence_threshold"],
                     multi_thr=operating["multi_confidence_threshold"])
 
 
 def _hog_svm_detect(image_path):
     """Return (class, confidence, box, at_operating_point) for each detection."""
-    _, _, dets = run_pipeline_on_image(image_path, project_root=PROJECT_ROOT, params=_HOG_SVM["params"],
-                                       **_HOG_SVM["models"])
     return [(d["predicted_class"], d["confidence"], xywh_to_xyxy(d["bounding_box"]),
              d["bin_confidence"] >= _HOG_SVM["bin_thr"] and d["confidence"] >= _HOG_SVM["multi_thr"])
-            for d in dets]
+            for d in _HOG_SVM["detect"](image_path)]
 
 
 def _timed(detect, image_path):
@@ -111,18 +105,15 @@ def hog_svm_runner(model_dir, workers=1, map_thresholds=(0.5, 0.3)):
 def yolo_runner(weights, conf_thr=0.25):
     """Yield (image_path, detections, seconds) for each image, on CPU.
 
-    Every box is kept for mAP; boxes with confidence >= conf_thr form the
-    operating point for precision and recall.
+    Every box down to confidence 0.001 is kept for mAP; boxes with confidence
+    >= conf_thr form the operating point for precision and recall.
     """
-    from ultralytics import YOLO
-
-    model = YOLO(str(weights))
+    model = YoloDetector(weights)
 
     def detect(image_path):
-        r = model.predict(str(image_path), conf=0.001, verbose=False, device="cpu")[0]
-        boxes = r.boxes
-        return [(int(c), float(s), tuple(float(v) for v in b), float(s) >= conf_thr)
-                for b, c, s in zip(boxes.xyxy.numpy(), boxes.cls.numpy(), boxes.conf.numpy(), strict=True)]
+        xyxy, classes, scores = model.predict_raw(image_path, conf=0.001)
+        return [(int(c), float(s), tuple(box), float(s) >= conf_thr)
+                for box, c, s in zip(xyxy.tolist(), classes, scores, strict=True)]
 
     def run_images(image_paths):
         detect(image_paths[0])  # warm-up

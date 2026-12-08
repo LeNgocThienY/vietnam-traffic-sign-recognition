@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from src.boxes import compute_iou_xywh
-from src.segmentation import generate_combined_mask, get_hsv_ranges
+from src.hog_svm.segmentation import generate_combined_mask, get_hsv_ranges
 
 BoxXYWH = tuple[int, int, int, int]
 
