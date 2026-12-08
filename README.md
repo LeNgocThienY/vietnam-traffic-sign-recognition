@@ -20,7 +20,7 @@
     <td><h3>0.03 s</h3>per photo on CPU</td>
     <td><h3>6.3 MB</h3>model size</td>
     <td><h3>52</h3>sign classes</td>
-    <td><h3>26</h3>automated tests</td>
+    <td><h3>27</h3>automated tests</td>
   </tr>
 </table>
 
@@ -110,7 +110,7 @@ Run every command from the repository root.
 | 3. Train YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) on a Kaggle GPU | `best.pt` and ONNX export |
 | 4. Train HOG + SVM | `python -m scripts.train --workers 8` | `outputs/models/svm_*.joblib`, about 45 minutes on 4 CPU cores |
 | 5. Evaluate both | `python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --workers 4` | `outputs/eval/eval_results.json` |
-| 6. Tests and lint | `pytest -q` · `ruff check .` | 26 tests, ruff |
+| 6. Tests and lint | `pytest -q` · `ruff check .` | 27 tests, ruff |
 
 Steps 4 and 5 need the full [VNST dataset](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) in `data/raw/images/` and `data/raw/labels/`. The test photos are listed in `data/raw/split_dataset/test_files.txt`.
 
@@ -120,6 +120,7 @@ Steps 4 and 5 need the full [VNST dataset](https://www.kaggle.com/datasets/maita
 - **`--lang en`:** prints English sign names in `predict`.
 - **`--conf 0.4`:** raises the YOLOv8n confidence threshold in `predict`.
 - **`--cache <file>.npz`:** saves HOG features in `train` and reuses them on the next run.
+- **`--tune 5000`:** grid-searches C and gamma of the RBF-SVM in `train` with 3-fold cross-validation.
 - **`--limit 50`:** evaluates only the first 50 test photos.
 - **`config.yaml`:** proposal sizes, HOG cells and SVM thresholds.
 

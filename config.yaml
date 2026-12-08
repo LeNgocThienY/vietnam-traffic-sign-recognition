@@ -1,6 +1,7 @@
 # HOG + SVM pipeline parameters, read by src/config.py. Each section is tuned in the
 # notebook of the same stage (01_preprocessing ... 06_svm_classifier).
-# svm_params: C_linear for the stage 1 linear SVM, C_multi / gamma_multi for the stage 2 RBF-SVM.
+# svm_params: C_linear for the stage 1 linear SVM, C_multi / gamma_multi for the stage 2 RBF-SVM
+# (picked by grid search with 3-fold cross-validation: scripts/train.py --tune).
 paths:
   data_raw: data/raw
   outputs: outputs

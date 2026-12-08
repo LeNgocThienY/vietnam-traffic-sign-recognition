@@ -28,7 +28,7 @@ import numpy as np
 
 from src.config import PROJECT_ROOT, load_config, load_pipeline_config
 from src.data import label_rois, list_images, load_ground_truth, read_split, split_images
-from src.hog_svm.classifier import evaluate_svm, save_model, train_linear_svm, train_svm
+from src.hog_svm.classifier import evaluate_svm, save_model, train_linear_svm, train_svm, tune_svm
 from src.hog_svm.features import extract_hog_features
 from src.hog_svm.pipeline import process_image_to_rois
 from src.hog_svm.roi import augment_roi
@@ -50,6 +50,9 @@ def parse_args():
     p.add_argument("--hard-negatives", type=int, default=10000,
                    help="Background ROIs that stage 1 mistakes for signs, added to stage 2 as a "
                         "background class (0 disables).")
+    p.add_argument("--tune", type=int, default=0, metavar="N",
+                   help="Grid-search C and gamma of stage 2 on N sampled ROIs before training (0 skips; "
+                        "otherwise the values in config.yaml are used).")
     p.add_argument("--cache", type=Path, default=None,
                    help="Save extracted features here and reuse them on the next run.")
     p.add_argument("--workers", type=int, default=1)
@@ -155,8 +158,15 @@ def main():
         hard = np.random.default_rng(args.seed).permutation(hard)[: args.hard_negatives]
         keep[hard] = True
         log.info("Stage 2: %d sign ROIs + %d hard negatives", sign.sum(), len(hard))
+    C_multi, gamma_multi = svm_cfg["C_multi"], svm_cfg["gamma_multi"]
+    if args.tune > 0:
+        idx = np.where(keep)[0]
+        idx = np.random.default_rng(args.seed).permutation(idx)[: args.tune]
+        best, score = tune_svm(X_train[idx], y_train[idx], class_weight=svm_cfg["class_weight"])
+        C_multi, gamma_multi = best["C"], best["gamma"]
+        log.info("Stage 2 grid search on %d ROIs: %s (macro F1 %.3f)", len(idx), best, score)
     clf_multi, scaler_multi = train_svm(X_train[keep], y_train[keep], kernel="rbf",
-                                        C=svm_cfg["C_multi"], gamma=svm_cfg["gamma_multi"],
+                                        C=C_multi, gamma=gamma_multi,
                                         class_weight=svm_cfg["class_weight"], probability=True)
     log.info("Stage 2 trained [%.0fs]", time.time() - start)
 

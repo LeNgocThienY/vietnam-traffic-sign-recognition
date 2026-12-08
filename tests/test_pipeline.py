@@ -86,3 +86,13 @@ def test_save_config_round_trip(tmp_path):
     out.write_text(config_path.read_text(encoding="utf-8"), encoding="utf-8")
     save_config(cfg, out)
     assert out.read_text(encoding="utf-8") == config_path.read_text(encoding="utf-8")
+
+
+def test_tune_svm_returns_grid_values():
+    from src.hog_svm.classifier import tune_svm
+
+    rng = np.random.default_rng(0)
+    X = np.vstack([rng.normal(0, 1, (30, 4)), rng.normal(3, 1, (30, 4))])
+    y = np.array([0] * 30 + [1] * 30)
+    params, score = tune_svm(X, y, param_grid={"svc__C": [1.0, 5.0], "svc__gamma": ["scale"]}, n_jobs=1)
+    assert params["C"] in (1.0, 5.0) and params["gamma"] == "scale" and 0.9 <= score <= 1.0

@@ -13,6 +13,8 @@ import joblib
 import numpy as np
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC, LinearSVC
 
@@ -51,6 +53,27 @@ def train_linear_svm(X_train: np.ndarray, y_train: np.ndarray, C: float = 0.01,
     clf = CalibratedClassifierCV(svm, method="sigmoid", cv=3)
     clf.fit(X_scaled, y_train)
     return clf, scaler
+
+
+def tune_svm(X_train: np.ndarray, y_train: np.ndarray, param_grid: dict | None = None,
+             scoring: str = "f1_macro", cv: int = 3, class_weight: str | None = "balanced",
+             n_jobs: int = -1, random_state: int = 42) -> tuple[dict, float]:
+    """Grid search C and gamma of an RBF-SVM with stratified k-fold cross-validation.
+
+    The scaler sits inside the cross-validated pipeline, so each fold is scaled
+    with statistics from its own training part only. Returns (best_params, best_score).
+    """
+    if param_grid is None:
+        param_grid = {"svc__C": [0.5, 1.0, 2.0, 5.0, 10.0], "svc__gamma": ["scale", 0.001, 0.01]}
+    _, counts = np.unique(y_train, return_counts=True)
+    n_splits = max(2, min(cv, int(counts.min())))
+    model = make_pipeline(StandardScaler(), SVC(kernel="rbf", class_weight=class_weight,
+                                                random_state=random_state))
+    search = GridSearchCV(model, param_grid, scoring=scoring, n_jobs=n_jobs,
+                          cv=StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state))
+    search.fit(X_train, y_train)
+    params = {k.removeprefix("svc__"): v for k, v in search.best_params_.items()}
+    return params, float(search.best_score_)
 
 
 def evaluate_svm(clf: SVC, scaler: StandardScaler, X: np.ndarray, y: np.ndarray) -> dict:

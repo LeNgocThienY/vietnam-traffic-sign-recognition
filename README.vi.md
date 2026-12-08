@@ -20,7 +20,7 @@
     <td><h3>0.03 s</h3>mỗi ảnh trên CPU</td>
     <td><h3>6.3 MB</h3>kích thước mô hình</td>
     <td><h3>52</h3>lớp biển báo</td>
-    <td><h3>26</h3>bài kiểm thử tự động</td>
+    <td><h3>27</h3>bài kiểm thử tự động</td>
   </tr>
 </table>
 
@@ -110,7 +110,7 @@ Chạy mọi lệnh từ thư mục gốc của repo.
 | 3. Huấn luyện YOLOv8n | [`notebooks/07_yolov8_training.ipynb`](notebooks/07_yolov8_training.ipynb) trên GPU Kaggle | `best.pt` và bản ONNX |
 | 4. Huấn luyện HOG + SVM | `python -m scripts.train --workers 8` | `outputs/models/svm_*.joblib`, khoảng 45 phút trên 4 nhân CPU |
 | 5. Đánh giá cả hai | `python -m scripts.evaluate --yolo outputs/models/yolov8n_vnst.pt --workers 4` | `outputs/eval/eval_results.json` |
-| 6. Kiểm thử và lint | `pytest -q` · `ruff check .` | 26 bài kiểm thử, ruff |
+| 6. Kiểm thử và lint | `pytest -q` · `ruff check .` | 27 bài kiểm thử, ruff |
 
 Bước 4 và 5 cần toàn bộ bộ dữ liệu [VNST](https://www.kaggle.com/datasets/maitam/vietnamese-traffic-signs) trong `data/raw/images/` và `data/raw/labels/`. Danh sách ảnh kiểm tra nằm ở `data/raw/split_dataset/test_files.txt`.
 
@@ -120,6 +120,7 @@ Bước 4 và 5 cần toàn bộ bộ dữ liệu [VNST](https://www.kaggle.com/
 - **`--lang en`:** in tên biển bằng tiếng Anh trong `predict`.
 - **`--conf 0.4`:** nâng ngưỡng confidence của YOLOv8n trong `predict`.
 - **`--cache <file>.npz`:** lưu đặc trưng HOG trong `train` để lần sau dùng lại.
+- **`--tune 5000`:** tìm C và gamma của RBF-SVM trong `train` bằng grid search, cross-validation 3 fold.
 - **`--limit 50`:** chỉ đánh giá 50 ảnh kiểm tra đầu tiên.
 - **`config.yaml`:** kích thước vùng đề xuất, ô HOG và ngưỡng SVM.
 
